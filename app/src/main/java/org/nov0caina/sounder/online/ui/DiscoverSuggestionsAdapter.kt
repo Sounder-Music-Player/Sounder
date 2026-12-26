@@ -59,6 +59,11 @@ class DiscoverSuggestionsAdapter(
         }
     }
 
+    /**
+     * Returns the [OnlineTrack] at [position] if and only if it is a direct song shortcut.
+     */
+    fun songAt(position: Int): OnlineTrack? = songAt(currentList, position)
+
     override fun getItemViewType(position: Int): Int =
         when (getItem(position)) {
             DiscoverSuggestionItem.RecentHeader -> VIEW_TYPE_RECENT_HEADER
@@ -318,15 +323,20 @@ class DiscoverSuggestionsAdapter(
         }
     }
 
-    private companion object {
-        const val PAYLOAD_LOADING_STATE = "payload_loading_state"
-        const val VIEW_TYPE_RECENT_HEADER = 0
-        const val VIEW_TYPE_RECENT_QUERY = 1
-        const val VIEW_TYPE_QUERY_PREDICTION = 2
-        const val VIEW_TYPE_DIVIDER = 3
-        const val VIEW_TYPE_ENTITY = 4
+    companion object {
+        private const val PAYLOAD_LOADING_STATE = "payload_loading_state"
+        private const val VIEW_TYPE_RECENT_HEADER = 0
+        private const val VIEW_TYPE_RECENT_QUERY = 1
+        private const val VIEW_TYPE_QUERY_PREDICTION = 2
+        private const val VIEW_TYPE_DIVIDER = 3
+        private const val VIEW_TYPE_ENTITY = 4
 
-        val DiffCallback = object : DiffUtil.ItemCallback<DiscoverSuggestionItem>() {
+        internal fun songAt(items: List<DiscoverSuggestionItem>, position: Int): OnlineTrack? {
+            val item = items.getOrNull(position) as? DiscoverSuggestionItem.DirectEntity ?: return null
+            return (item.entity as? OnlineSearchSuggestionEntity.Song)?.track
+        }
+
+        private val DiffCallback = object : DiffUtil.ItemCallback<DiscoverSuggestionItem>() {
             override fun areItemsTheSame(
                 oldItem: DiscoverSuggestionItem,
                 newItem: DiscoverSuggestionItem,

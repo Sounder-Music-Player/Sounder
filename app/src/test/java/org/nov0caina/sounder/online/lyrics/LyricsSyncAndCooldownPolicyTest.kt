@@ -57,4 +57,12 @@ class LyricsSyncAndCooldownPolicyTest {
         cooldown.clear()
         assertTrue(cooldown.shouldAutoScroll(isAutoScrollEnabled = true, nowMs = 7000L))
     }
+
+    @Test
+    fun lyricLineScaleConstants_neverExceedNativeBoundsAndPreserveContrast() {
+        assertTrue(LyricLineAdapter.BASE_TEXT_SIZE_SP > 0f)
+        assertTrue(LyricLineAdapter.ACTIVE_SCALE <= 1.0f)
+        assertTrue(LyricLineAdapter.INACTIVE_SCALE > 0f)
+        assertTrue(LyricLineAdapter.INACTIVE_SCALE < LyricLineAdapter.ACTIVE_SCALE)
+    }
 }

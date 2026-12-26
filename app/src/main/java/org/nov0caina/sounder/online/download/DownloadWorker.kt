@@ -74,6 +74,10 @@ class DownloadWorker(
 
     companion object {
         const val CHANNEL_ID = "sounder_downloads"
+
+        internal fun shouldWriteSidecarCover(coverBytes: ByteArray?, tagsWritten: Boolean): Boolean {
+            return coverBytes != null && coverBytes.isNotEmpty() && !tagsWritten
+        }
         const val KEY_TRACK_ID = "track_id"
         const val KEY_TITLE = "title"
         const val KEY_ARTIST = "artist"
@@ -432,7 +436,7 @@ class DownloadWorker(
             setProgress(workDataOf(KEY_PROGRESS to 95, "status" to "TAGGING"))
 
             // 5.1. Write metadata tags into the container via TagLib
-            try {
+            val tagsWritten = try {
                 TagLibJNI.writeTags(
                     path = tempFile.absolutePath,
                     title = resolvedTitle,
@@ -445,6 +449,7 @@ class DownloadWorker(
                 )
             } catch (e: Throwable) {
                 L.w(e, "TagLib writeTags failed on %s", tempFile.absolutePath)
+                false
             }
 
             // Copy to destination: try direct file copy first, fallback to MediaStore if restricted
@@ -510,9 +515,9 @@ class DownloadWorker(
                 cacheManager.removeCachedTrack(trackId)
             }
 
-            // 7. Save Artwork Cover to disk
+            // 7. Save Artwork Cover to disk only as a fallback when embedding into the audio container failed
             val bytes = coverBytes
-            if (bytes != null && bytes.isNotEmpty()) {
+            if (shouldWriteSidecarCover(bytes, tagsWritten) && bytes != null) {
                 try {
                     val coverFile = File(targetDir, "$baseFileName.jpg")
                     val albumCoverFile = File(targetDir, "cover.jpg")

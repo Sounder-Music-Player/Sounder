@@ -1,6 +1,6 @@
-<p align="center"><img src="app/src/main/res/drawable-xxxhdpi/ic_splash_logo.png" width="140"></p>
+<p align="center"><img src="Sounder_Branding/Sounder_Icon.jpeg" alt="Sounder App Icon" width="148"></p>
 <h1 align="center"><b>Sounder</b></h1>
-<h4 align="center">A modern, beautiful, and rational music player for Android.</h4>
+<h4 align="center">It's Your Music. — A modern, private, and rational music player for Android.</h4>
 
 <p align="center">
     <a href="https://github.com/nov0caina/Sounder/releases">
@@ -32,6 +32,18 @@
 
 Sounder originated as a fork of [Auxio](https://github.com/OxygenCobalt/Auxio) by **Alexander Capehart (OxygenCobalt)**, licensed under the GNU General Public License v3.0 (GPLv3). While preserving Auxio's uncompromising local audio playback and metadata fidelity, Sounder extends the ecosystem with modernized UI surfaces, online music exploration, streaming, synchronized lyrics, and background offline caching.
 
+## Visual Identity & Showcase
+
+<p align="center">
+    <img src="Sounder_Branding/Sounder_UI_Showcase.jpeg" alt="Sounder UI & System Showcase" width="100%">
+</p>
+<p align="center"><em>Adaptive Night &amp; Day interface, frosted-glass mini-player, ambient artwork glow, and monochrome system media controls (<code>ic_sounder_24</code>).</em></p>
+
+<p align="center">
+    <img src="Sounder_Branding/Sounder_branding.jpeg" alt="Sounder Brand Identity Sheet" width="100%">
+</p>
+<p align="center"><em>Official two-layer brand system: canonical S-waveform gradient emblem (<code>#7C3AED → #E11D48 → #EA580C</code>), monochrome system mark, Midnight Slate &amp; Crisp Slate UI palettes, and bundled <code>Inter</code> typography.</em></p>
+
 ## Features
 
 - **Hybrid Audio Architecture**: Flawlessly stream online tracks and manage your local music library side-by-side.
@@ -39,7 +51,7 @@ Sounder originated as a fork of [Auxio](https://github.com/OxygenCobalt/Auxio) b
 - **Synchronized Lyrics**: Real-time karaoke-style lyric scrolling with manual sync offsets.
 - **Offline Audio Downloads**: Integrated background downloading powered by Android WorkManager.
 - **Playback Engine**: Built on a patched [Media3 ExoPlayer](https://developer.android.com/guide/topics/media/exoplayer) with gapless playback, ReplayGain, and custom audio pitch/speed control.
-- **Modern Material Design**: Ambient chromatic glows derived from album art, signature dark-violet theme, and fluid animations.
+- **Modern Material Design**: Ambient chromatic glows derived from album art, frosted-glass playback surfaces, adaptive Night (Midnight Slate & Electric Mint) and Day (Crisp Slate & Deep Teal) themes, and fluid animations.
 - **Advanced Metadata System**: Unified album artist resolution, disc number handling, and fast fuzzy-searching.
 - **Android Auto & Widgets**: Responsive home screen widgets and automotive playback support.
 - **100% Free & Open Source**: Zero proprietary trackers, zero ads, no closed dependencies.

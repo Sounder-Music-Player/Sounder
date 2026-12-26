@@ -21,4 +21,7 @@ captures/
 .agents/
 openspec/
 scripts/
-Sounder_Branding/
+Sounder_Branding/*
+!Sounder_Branding/Sounder_Icon.jpeg
+!Sounder_Branding/Sounder_branding.jpeg
+!Sounder_Branding/Sounder_UI_Showcase.jpeg

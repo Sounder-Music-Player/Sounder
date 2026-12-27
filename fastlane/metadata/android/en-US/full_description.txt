@@ -1,4 +1,4 @@
-Sounder is a modern, open-source music player for Android that combines high-fidelity local library management with effortless online music discovery, streaming, synchronized lyrics, and offline downloads — with zero ads and zero trackers.
+Sounder is a modern, open-source music player for Android that combines high-fidelity local library management with effortless online music discovery, streaming, synchronized lyrics, and offline downloads, with zero ads and zero trackers.
 
 <b>Features</b>
 

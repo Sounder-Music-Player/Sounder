@@ -3,7 +3,7 @@
 </p>
 <h1 align="center">Sounder</h1>
 <p align="center"><strong>It's Your Music.</strong></p>
-<p align="center">A modern open-source music player for Android — your local library and online streaming in one place.</p>
+<p align="center">A modern open-source music player for Android, your local library and online streaming in one place.</p>
 
 <p align="center">
   <a href="https://github.com/Sounder-Music-Player/Sounder/releases/latest">
@@ -46,7 +46,7 @@
 
 ## About
 
-**Sounder** is a free, open-source music player for Android that unites high-fidelity local library management with effortless online music discovery, streaming, synchronized lyrics, and offline downloads — with zero ads and zero trackers.
+**Sounder** is a free, open-source music player for Android that unites high-fidelity local library management with effortless online music discovery, streaming, synchronized lyrics, and offline downloads, with zero ads and zero trackers.
 
 Sounder is part of the [Sounder-Music-Player](https://github.com/Sounder-Music-Player) organization and is built with a two-layer adaptive visual identity:
 - **Night Mode (Midnight Slate)**: `#0D1117` canvas, `#161C24` elevated surfaces, `#2DD4BF` Electric Mint accents

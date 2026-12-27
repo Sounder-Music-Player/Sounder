@@ -19,6 +19,7 @@ captures/
 .gradle-home/
 .vscode/
 .agents/
+AGENTS.md
 openspec/
 scripts/
 Sounder_Branding/*

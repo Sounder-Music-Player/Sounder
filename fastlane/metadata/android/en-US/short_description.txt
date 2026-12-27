@@ -1,1 +1,1 @@
-A simple, rational music player
+It's Your Music. Modern open-source music player for Android.

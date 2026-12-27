@@ -22,5 +22,4 @@
     <!-- Supporter Namespace | Funding Brand Names -->
     <string name="brand_kofi" translatable="false">Ko-fi</string>
     <string name="brand_paypal" translatable="false">PayPal</string>
-    <string name="brand_github_sponsors" translatable="false">GitHub Sponsors</string>
 </resources>

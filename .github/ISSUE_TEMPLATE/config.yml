@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: GitHub Discussions
+    url: https://github.com/Sounder-Music-Player/Sounder/discussions
+    about: Ask questions, share ideas, discuss translations, and chat with the Sounder community.
+  - name: Security Vulnerability (Private)
+    url: https://github.com/Sounder-Music-Player/Sounder/security/advisories/new
+    about: Report a security issue privately instead of opening a public issue.

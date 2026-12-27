@@ -303,9 +303,9 @@ class UpdateManager @Inject constructor(
         ): Boolean = !isManual && !isCheckIntervalElapsed(lastCheck, now)
 
         private const val GITHUB_RELEASES_LATEST_URL =
-            "https://api.github.com/repos/nov0caina/Sounder/releases/latest"
+            "https://api.github.com/repos/Sounder-Music-Player/Sounder/releases/latest"
         private const val GITHUB_RELEASES_PAGE_URL =
-            "https://github.com/nov0caina/Sounder/releases/latest"
+            "https://github.com/Sounder-Music-Player/Sounder/releases/latest"
         private const val USER_AGENT = "Sounder-Music-Player"
 
         val FDROID_INSTALLER_PACKAGES = setOf(

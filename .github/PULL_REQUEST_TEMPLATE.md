@@ -1,27 +1,25 @@
-<!-- Please fill out all this information. -->
+<!-- Please fill out all relevant sections before requesting a review. -->
 
-#### What is it?
+### What type of change is this?
 - [ ] Bugfix (user facing)
 - [ ] Feature (user facing)
-- [ ] Codebase improvement (dev facing)
-- [ ] Meta improvement to the project (dev facing)
+- [ ] UI / Branding refinement
+- [ ] Codebase or build improvement (developer facing)
+- [ ] Documentation / Localization
 
-#### Description of changes
-<!-- Bullet points or free-form text -->
-- Do this
-- Fix that
-- Listen to music
+### Summary of changes
+<!-- Describe what changed and why. Bullet points are great. -->
+- 
 
-#### Fixes the following issues
-<!-- Also add any other links relevant to your change. -->
+### Related issues / discussions
+<!-- Example: Closes #123 -->
 
-#### Any additional information
-<!-- Also add any information relevant to this PR. -->
+### Testing & verification
+<!-- Describe how you verified this change (device/emulator, unit tests, manual flows). -->
+- [ ] Tested on an Android device or emulator (or attach debug build notes if applicable)
+- [ ] Ran relevant unit tests (`./gradlew testDebugUnitTest`)
 
-#### APK testing
-<!-- Please create a debug APK for your changes, if possible. -->
-debug.zip
-
-#### Due diligence
-- [ ] I have read the [Contribution Guidelines](https://github.com/OxygenCobalt/Auxio/blob/dev/.github/CONTRIBUTING.md).
-- [ ] I have read the [Why Are These Features Missing?](https://github.com/OxygenCobalt/Auxio/wiki/Why-Are-These-Features-Missing%3F) page.
+### Checklist
+- [ ] I read the [Contribution Guidelines](https://github.com/Sounder-Music-Player/.github/blob/main/CONTRIBUTING.md).
+- [ ] If user-facing strings were added or updated, I added them to `values/strings.xml` and propagated translations across all 61 `values-*/strings.xml` bundles.
+- [ ] I did not introduce proprietary binaries, ads, or trackers.

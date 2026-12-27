@@ -153,6 +153,7 @@ class DiscoverFragment : ViewBindingFragment<FragmentDiscoverBinding>(), Scrolla
     private var discoverOfflineBinding: LayoutOfflineStateBinding? = null
     private var discoverSuggestionsBinding: LayoutDiscoverSuggestionsBinding? = null
     private var suggestionsAdapter: DiscoverSuggestionsAdapter? = null
+    private var suggestionsTouchHelper: ItemTouchHelper? = null
     private var scrollToTopController: ScrollToTopPillController? = null
     private var attachedScrollTarget: View? = null
     private var searchBackPressedCallback: OnBackPressedCallback? = null
@@ -1268,6 +1269,26 @@ class DiscoverFragment : ViewBindingFragment<FragmentDiscoverBinding>(), Scrolla
                 }
             })
         }
+        suggestionsTouchHelper?.attachToRecyclerView(null)
+        suggestionsTouchHelper = ItemTouchHelper(
+            SwipeToQueueHelper(
+                canSwipe = { viewHolder ->
+                    val pos = viewHolder.bindingAdapterPosition
+                    pos != RecyclerView.NO_POSITION && adapter.songAt(pos) != null
+                },
+                onEnqueue = { viewHolder ->
+                    val pos = viewHolder.bindingAdapterPosition
+                    if (pos != RecyclerView.NO_POSITION) {
+                        val track = adapter.songAt(pos)
+                        if (track != null) {
+                            discoverModel.enqueueTrack(track, playbackModel) {
+                                context?.showToast(R.string.lng_queue_added)
+                            }
+                        }
+                    }
+                },
+            )
+        ).also { it.attachToRecyclerView(inflated.discoverSuggestionsRecycler) }
         discoverSuggestionsBinding = inflated
         return inflated
     }
@@ -1808,6 +1829,8 @@ class DiscoverFragment : ViewBindingFragment<FragmentDiscoverBinding>(), Scrolla
         songsTabTouchHelper = null
         discoverTrendingTouchHelper?.attachToRecyclerView(null)
         discoverTrendingTouchHelper = null
+        suggestionsTouchHelper?.attachToRecyclerView(null)
+        suggestionsTouchHelper = null
         binding.discoverHomeScroll.adapter = null
         binding.discoverResultsScroll.adapter = null
         binding.discoverArtistsTabRecycler.adapter = null

@@ -1,38 +1,60 @@
-name: Bug/Crash Report
-description: Report a problem
+name: Bug / Crash Report
+description: Report a bug, crash, or unexpected behavior in Sounder
 labels: ["bug"]
 assignees:
-  - OxygenCobalt
+  - nov0caina
 body:
   - type: markdown
     attributes:
       value: |
-        Welcome to Auxio's bug report form.
-        Please note that not every reported issue can be fixed. Well-written bug reports are more likely to be resolved.
+        Thanks for helping improve **Sounder**.
+        Clear reproduction steps, your device info, and logs make it much faster to diagnose and fix issues.
   - type: textarea
     id: desc
     attributes:
-      label: Describe the bug/crash
-      description: Provide a clear and concise description of the issue alongside steps to reproduce it.
+      label: Describe the bug or crash
+      description: Provide a clear, concise description of the issue along with steps to reproduce it.
       placeholder: |
-        1. Go to X
-        2. Click on Y
-        3. Scroll down to Z
-        4. See error
+        1. Go to Home / Search / Your Library
+        2. Tap on...
+        3. Observe the error
     validations:
       required: true
   - type: textarea
     id: intended
     attributes:
-      label: Describe the intended behavior
-      description: Provide a clear and concise descripton of the correct behavior. Include examples from other music players if applicable.
-      placeholder: Should do X.
+      label: Expected behavior
+      description: Describe what you expected Sounder to do instead.
+      placeholder: Sounder should...
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected area
+      options:
+        - Local Library & Scanning
+        - Online Streaming & Discovery
+        - Offline Downloads
+        - Synced Lyrics
+        - Playback & Audio Engine
+        - UI, Theme & Animations
+        - Android Auto / Widgets / Notifications
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: Sounder version
+      description: Check Settings -> About -> Version.
+      placeholder: e.g. 1.0.6
     validations:
       required: true
   - type: dropdown
     id: android-version
     attributes:
-      label: What Android version do you use?
+      label: Android version
       options:
         - Android 17
         - Android 16
@@ -47,45 +69,40 @@ body:
         - Android 8.1 (Oreo)
         - Android 8 (Oreo)
         - Android 7 (Nougat)
-        - Android 6 (Marshmallow)
-        - Android 5.1 (Lollipop)
-        - Android 5 (Lollipop)
     validations:
       required: true
-  - type: textarea
-    id: devide-model
+  - type: input
+    id: device-model
     attributes:
-      label: What device model do you use?
-      description: Include details on OEM Skin or Custom ROM if possible.
-      placeholder: OnePlus 7T (LineageOS)
-    validations:
-      required: true
-  - type: textarea
-    id: sample-file
-    attributes:
-      label: Provide a sample file
-      description: Upload a sample file the error is related to the loading or playback of music files. **IF YOU DO NOT DO THIS, I WILL BE UNABLE TO SOLVE YOUR ISSUE.** Music loading errors may indicate what file is causing the issue. Upload that file. If the audio is copyrighted, you should cut it out in an audio error while still making sure the edited file reproduces the issue. *Upload a ZIP file containing the files or share a link to a file hosted on the cloud.*
+      label: Device model
+      description: Include manufacturer, model, and custom ROM / OEM skin if applicable.
+      placeholder: e.g. Pixel 8 (Android 15) or Galaxy S24 (One UI)
     validations:
       required: true
   - type: textarea
     id: logs
     attributes:
-      label: Bug report
+      label: Logs or stack trace (optional)
       description: |
-        If possible, provide a "bug report" ZIP file to make it easier to identify the issue. Go to [here](https://developer.android.com/studio/debug/bug-report) for guidance on how to take one.
+        Attach a logcat excerpt, crash stack trace, or Android [bug report](https://developer.android.com/studio/debug/bug-report) ZIP if available.
+      render: text
     validations:
-      required: true
-  - type: checkboxes
-    id: terms
+      required: false
+  - type: textarea
+    id: sample-file
     attributes:
-      label: Duplicates
-      description: By submitting this issue, you aknowledge the following
+      label: Sample audio file or link (optional)
+      description: If the issue affects a specific local audio file, attach a short trimmed sample (ZIP or cloud link) so it can be reproduced.
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Pre-submission checklist
       options:
-        - label: I have checked the [Troubleshooting](https://github.com/OxygenCobalt/Auxio/wiki/Troubleshooting) page.
+        - label: I searched existing issues to avoid filing a duplicate.
           required: true
-        - label: I have checked this issue for duplicates.
+        - label: I reproduced this on the [latest Sounder release](https://github.com/Sounder-Music-Player/Sounder/releases).
           required: true
-        - label: I have checked that this issue occurs on the [lastest version](https://github.com/OxygenCobalt/Auxio/releases).
+        - label: I agree to follow the [Contribution Guidelines](https://github.com/Sounder-Music-Player/.github/blob/main/CONTRIBUTING.md).
           required: true
-        - label: I agree to the [Contribution Guidelines](https://github.com/OxygenCobalt/Auxio/blob/dev/.github/CONTRIBUTING.md).
-          required: true          

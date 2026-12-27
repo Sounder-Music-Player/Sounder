@@ -1,57 +1,53 @@
 name: Feature Request
-description: Propose new functionality
+description: Propose a new feature or enhancement for Sounder
 labels: ["enhancement"]
 assignees:
-  - OxygenCobalt
+  - nov0caina
 body:
   - type: markdown
     attributes:
       value: |
-        Welcome to Auxio's feature request form.
-        Please note that there have been several major features that Auxio has already **rejected**, due to either technical issues or due to it not being in scope for the app. To ensure that you are not requesting a feature that was already rejected, please read the [Why Are These Features Missing?](https://github.com/OxygenCobalt/Auxio/wiki/Why-Are-These-Features-Missing%3F) page.
+        Thanks for sharing an idea for **Sounder**!
+        For open-ended brainstorming or questions before opening a formal feature request, feel free to start a thread in [GitHub Discussions](https://github.com/Sounder-Music-Player/Sounder/discussions).
   - type: textarea
     id: desc
     attributes:
-      label: Description 
-      description: Provide a clear and concise description of the feature to implement.
-      placeholder: I want...
+      label: Proposed feature
+      description: Describe the feature or enhancement clearly and concisely.
+      placeholder: I would like Sounder to...
     validations:
       required: true
   - type: textarea
     id: problem
     attributes:
-      label: Problem solved
-      description: Is your feature request related to a problem? Please describe.
-      placeholder: I'm always frustrated when...
-  - type: textarea
-    id: others
-    attributes:
-      label: Other implementations
-      description: How do other music players handle this? Please describe.
-      placeholder: This music player does...
+      label: Problem it solves
+      description: Is this request related to a specific workflow or limitation?
+      placeholder: It is currently difficult to...
     validations:
-      required: true 
+      required: false
   - type: textarea
-    id: why
+    id: benefit
     attributes:
-      label: Benefit
-      description: >
-        How will this addition benefit **everyone's** usage of Auxio? A convincing argument increases the likelihood
-        that this feature is accepted.
-      placeholder: This feature allows...
+      label: Benefit to users
+      description: Explain how this improvement helps Sounder listeners or contributors.
+      placeholder: This feature would help users...
     validations:
-      required: true 
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context or references (optional)
+      description: Share mockups, screenshots, or examples from other music players.
+    validations:
+      required: false
   - type: checkboxes
-    id: terms
+    id: checks
     attributes:
-      label: Duplicates
-      description: By submitting this issue, you aknowledge the following
+      label: Pre-submission checklist
       options:
-        - label: I have checked this feature request for duplicates.
+        - label: I searched existing issues and Discussions for duplicates.
           required: true
-        - label: I have checked that this feature is not implemented in the [lastest version](https://github.com/OxygenCobalt/Auxio/releases).
+        - label: I confirmed this feature is not already in the [latest Sounder release](https://github.com/Sounder-Music-Player/Sounder/releases).
           required: true
-        - label: I have checked the [Why Are These Features Missing?](https://github.com/OxygenCobalt/Auxio/wiki/Why-Are-These-Features-Missing%3F) page.
+        - label: I agree to follow the [Contribution Guidelines](https://github.com/Sounder-Music-Player/.github/blob/main/CONTRIBUTING.md).
           required: true
-        - label: I agree to the [Contribution Guidelines](https://github.com/OxygenCobalt/Auxio/blob/dev/.github/CONTRIBUTING.md).
-          required: true          

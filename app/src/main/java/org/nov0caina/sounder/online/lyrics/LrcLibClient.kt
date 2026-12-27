@@ -49,7 +49,7 @@ open class LrcLibClient internal constructor(
             .build()
     }
 
-    private val userAgent = "Sounder-Music-Player (https://github.com/nov0caina/Sounder)"
+    private val userAgent = "Sounder-Music-Player (https://github.com/Sounder-Music-Player/Sounder)"
 
     private data class CacheEntry(
         val result: LyricsResult,

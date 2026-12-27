@@ -342,7 +342,7 @@ class LegacyDownloadAtvMigrationWorker(
                 runCatching { it.readBytes() }.getOrNull()
             }
 
-        try {
+        val tagsWritten = try {
             TagLibJNI.writeTags(
                 path = tempFile.absolutePath,
                 title = resolvedTitle,
@@ -355,6 +355,7 @@ class LegacyDownloadAtvMigrationWorker(
             )
         } catch (e: Throwable) {
             L.w(e, "TagLib writeTags failed during ATV migration for %s", tempFile.absolutePath)
+            false
         }
 
         val stagingFile = File(targetDir, ".$baseFileName.$ext.staging")
@@ -439,7 +440,7 @@ class LegacyDownloadAtvMigrationWorker(
             MediaScannerConnection.scanFile(context, arrayOf(oldFile.absolutePath), null, null)
         }
 
-        if (coverBytes != null && coverBytes.isNotEmpty()) {
+        if (DownloadWorker.shouldWriteSidecarCover(coverBytes, tagsWritten) && coverBytes != null) {
             runCatching {
                 File(targetDir, "$baseFileName.jpg").writeBytes(coverBytes)
                 File(targetDir, "cover.jpg").writeBytes(coverBytes)

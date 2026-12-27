@@ -73,7 +73,9 @@ class LyricLineAdapter(
 
         init {
             // Keep constant font size to avoid multi-line TextView reflow when active line changes;
-            // emphasis uses GPU scaleX/scaleY anchored to the reading start edge.
+            // emphasis uses GPU scaleX/scaleY bounded at <= 1.0f (native 1.0x active, scaled-down
+            // inactive) anchored to the reading start edge so long wrapped lines never clip
+            // horizontally (LTR/RTL) or vertically.
             binding.lyricLineText.setTextSize(TypedValue.COMPLEX_UNIT_SP, BASE_TEXT_SIZE_SP)
             binding.lyricLineText.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
                 v.pivotX =
@@ -124,13 +126,13 @@ class LyricLineAdapter(
         }
     }
 
-    private companion object {
-        const val BASE_TEXT_SIZE_SP = 18f
-        const val ACTIVE_SCALE = 1.08f
-        const val INACTIVE_SCALE = 0.90f
-        const val INACTIVE_ALPHA = 0.45f
-        const val SCALE_ANIM_MS = 160L
-        val PAYLOAD_ACTIVE_STATE = Any()
+    internal companion object {
+        internal const val BASE_TEXT_SIZE_SP = 19.5f
+        internal const val ACTIVE_SCALE = 1.0f
+        internal const val INACTIVE_SCALE = 0.84f
+        private const val INACTIVE_ALPHA = 0.45f
+        private const val SCALE_ANIM_MS = 160L
+        private val PAYLOAD_ACTIVE_STATE = Any()
     }
 }
 

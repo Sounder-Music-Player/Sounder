@@ -3,7 +3,7 @@
 </p>
 <h1 align="center">Sounder</h1>
 <p align="center"><strong>It's Your Music.</strong></p>
-<p align="center">A modern open-source music player for Android, your local library and online streaming in one place.</p>
+<p align="center">Stream online, save tracks for offline listening, and play your local files in one Android player. Free, open source, zero ads.</p>
 
 <p align="center">
   <a href="https://github.com/Sounder-Music-Player/Sounder/releases/latest">
@@ -17,6 +17,8 @@
 </p>
 
 <p align="center">
+  <a href="https://sounder-music-player.github.io/"><strong>Website</strong></a>
+  &nbsp;&bull;&nbsp;
   <a href="https://github.com/Sounder-Music-Player/Sounder/releases/latest"><strong>Download Latest APK</strong></a>
   &nbsp;&bull;&nbsp;
   <a href="https://github.com/Sounder-Music-Player/Sounder/discussions">Discussions</a>
@@ -46,7 +48,7 @@
 
 ## About
 
-**Sounder** is a free, open-source music player for Android that unites high-fidelity local library management with effortless online music discovery, streaming, synchronized lyrics, and offline downloads, with zero ads and zero trackers.
+**Sounder** brings your local music files, online streaming, live synced lyrics, and offline downloads together in one fast Android player. Free forever under GPLv3, with zero ads and zero trackers.
 
 Sounder is part of the [Sounder-Music-Player](https://github.com/Sounder-Music-Player) organization and is built with a two-layer adaptive visual identity:
 - **Night Mode (Midnight Slate)**: `#0D1117` canvas, `#161C24` elevated surfaces, `#2DD4BF` Electric Mint accents
@@ -55,21 +57,21 @@ Sounder is part of the [Sounder-Music-Player](https://github.com/Sounder-Music-P
 
 ## Features
 
-- **Local & Online in One Place**: Play your device's music library and stream new tracks seamlessly.
-- **Ambient Artwork Glow**: Dynamic radial halos derived from album art, artist portraits, and brand emblems.
-- **Frosted Glass Shell**: Continuous hardware backdrop blur on the mini-player and bottom navigation bar.
-- **Night & Day Adaptive Themes**: Crisp, high-contrast Midnight Slate and Crisp Slate surfaces plus monochrome system media controls.
-- **Synchronized Lyrics**: Real-time karaoke-style scrolling with manual sync offsets.
-- **Offline Audio Downloads**: Background downloading powered by Android WorkManager.
-- **Playback Engine**: Built on a patched [Media3 ExoPlayer](https://developer.android.com/guide/topics/media/exoplayer) with native NDK audio parsing, gapless playback, ReplayGain, and speed/pitch control.
-- **Advanced Metadata**: Unified album artist resolution, disc numbers, precise dates, and fast fuzzy search.
+- **Local & Online, One Library**: Stream online, download tracks for offline playback, and play the audio files already on your phone.
+- **Ambient Artwork Glow**: Dynamic radial halos sampled from album art, artist portraits, and brand emblems.
+- **Frosted Glass Shell**: Smooth hardware backdrop blur across the mini-player and bottom navigation bar.
+- **Adaptive Night & Day**: High-contrast Midnight Slate and Crisp Slate themes paired with lock screen and notification shade controls that follow your phone.
+- **Live Synced Lyrics**: Real-time line-by-line lyrics with quick timing offsets whenever a track runs ahead or behind.
+- **Keep Listening Offline**: Background song and playlist downloads powered by Android WorkManager for flights, subways, or road trips.
+- **Gapless, Balanced Audio**: Built on a patched [Media3 ExoPlayer](https://developer.android.com/guide/topics/media/exoplayer) with native NDK audio parsing, gapless transitions, ReplayGain volume leveling, plus speed and pitch control.
+- **Fast Search & Clean Metadata**: Instant suggestions, mood filters, genre browsing, unified album artists, disc numbers, and precise dates.
 - **Android Auto & Widgets**: Adaptive home screen widgets and full automotive playback controls.
-- **61 Languages**: Localized user interface across 61 language bundles.
-- **100% Free & Open Source**: Licensed under GPLv3 with no ads, no paywalls, and no proprietary trackers.
+- **61 Languages**: Localized across 61 language bundles.
+- **Free & Open Source (GPLv3)**: Zero ads, zero paywalls, and zero proprietary trackers.
 
 ## Support Sounder
 
-Sounder is developed independently and remains free for everyone. If it improves your daily listening, you can support ongoing development here:
+Sounder is built and maintained independently, free and open source. If it has earned a spot on your phone, a small tip helps keep new releases coming:
 
 - **Ko-fi**: [ko-fi.com/nov0caina](https://ko-fi.com/nov0caina)
 - **PayPal**: [paypal.me/nov0caina](https://www.paypal.com/paypalme/nov0caina)

@@ -3,14 +3,17 @@ package org.nov0caina.sounder.online.ui
 import android.graphics.Rect
 import android.view.LayoutInflater
 import android.view.TouchDelegate
+import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.isVisible
+import androidx.core.widget.ImageViewCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import coil3.load
 import coil3.request.transitionFactory
 import coil3.util.CoilUtils
+import com.google.android.material.R as MR
 import kotlin.math.roundToInt
 import org.nov0caina.sounder.R
 import org.nov0caina.sounder.databinding.ItemHomeQuickAccessBinding
@@ -83,13 +86,77 @@ class HomeQuickAccessAdapter(
 
         private var appliedMode: QuickAccessLayoutMode? = null
         private var boundCoverKey: String? = null
+        private val coverLayoutChangeListener =
+            View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                updateCoverBadgeTouchDelegate()
+            }
 
         init {
             binding.root.attachSpringTouchFeedback(MotionPhysics.DEFAULT_SQUISH_SCALE)
+            binding.quickAccessCoverContainer.addOnLayoutChangeListener(coverLayoutChangeListener)
         }
 
         private fun dpToPx(dp: Int): Int =
             (dp * binding.root.resources.displayMetrics.density).roundToInt()
+
+        private fun updateCoverBadgeTouchDelegate() {
+            val coverContainer = binding.quickAccessCoverContainer
+            if (appliedMode != QuickAccessLayoutMode.COMPACT_TWO_COLUMN) {
+                coverContainer.touchDelegate = null
+                return
+            }
+            val w = coverContainer.width
+            val h = coverContainer.height
+            if (w > 0 && h > 0) {
+                val hitSize = dpToPx(40)
+                val hitRect = Rect(
+                    (w - hitSize).coerceAtLeast(0),
+                    (h - hitSize).coerceAtLeast(0),
+                    w,
+                    h,
+                )
+                coverContainer.touchDelegate =
+                    TouchDelegate(hitRect, binding.quickAccessCoverPlayBadge)
+            } else {
+                coverContainer.touchDelegate = null
+            }
+        }
+
+        private fun showFavoritesTile(iconRes: Int) {
+            val context = binding.root.context
+            CoilUtils.dispose(binding.quickAccessImage)
+            binding.quickAccessImage.setImageDrawable(null)
+            binding.quickAccessImage.isVisible = false
+            binding.quickAccessCoverContainer.setBackgroundColor(
+                context.getAttrColorCompat(MR.attr.colorPrimaryContainer).defaultColor
+            )
+            binding.quickAccessIcon.isVisible = true
+            binding.quickAccessIcon.setImageResource(iconRes)
+            ImageViewCompat.setImageTintList(
+                binding.quickAccessIcon,
+                context.getAttrColorCompat(MR.attr.colorOnPrimaryContainer)
+            )
+        }
+
+        private fun showFallbackTile(iconRes: Int) {
+            val context = binding.root.context
+            binding.quickAccessImage.isVisible = false
+            binding.quickAccessCoverContainer.setBackgroundColor(
+                context.getAttrColorCompat(MR.attr.colorSurfaceContainerHigh).defaultColor
+            )
+            binding.quickAccessIcon.isVisible = true
+            binding.quickAccessIcon.setImageResource(iconRes)
+            ImageViewCompat.setImageTintList(
+                binding.quickAccessIcon,
+                context.getAttrColorCompat(MR.attr.colorOnSurfaceVariant)
+            )
+        }
+
+        private fun prepareArtworkTile() {
+            binding.quickAccessCoverContainer.background = null
+            binding.quickAccessIcon.isVisible = false
+            binding.quickAccessImage.isVisible = true
+        }
 
         fun applyLayoutMode(mode: QuickAccessLayoutMode) {
             if (appliedMode == mode) return
@@ -103,14 +170,13 @@ class HomeQuickAccessAdapter(
             val loadingView = binding.quickAccessLoading
             val loadingParams = loadingView.layoutParams
 
+            val coverPx = dpToPx(58)
+            coverParams.width = coverPx
+            coverParams.height = ViewGroup.LayoutParams.MATCH_PARENT
+            coverContainer.layoutParams = coverParams
+
             when (mode) {
                 QuickAccessLayoutMode.REGULAR_TWO_COLUMN -> {
-                    val coverPx = dpToPx(58)
-                    coverParams.width = coverPx
-                    coverParams.height = coverPx
-                    coverContainer.layoutParams = coverParams
-                    coverContainer.touchDelegate = null
-
                     textContainer.setPaddingRelative(dpToPx(10), dpToPx(4), dpToPx(4), dpToPx(4))
                     binding.quickAccessSubtitle.maxLines = 1
 
@@ -124,44 +190,11 @@ class HomeQuickAccessAdapter(
                 }
 
                 QuickAccessLayoutMode.COMPACT_TWO_COLUMN -> {
-                    val coverPx = dpToPx(52)
-                    coverParams.width = coverPx
-                    coverParams.height = coverPx
-                    coverContainer.layoutParams = coverParams
-
-                    textContainer.setPaddingRelative(dpToPx(8), dpToPx(4), dpToPx(6), dpToPx(4))
+                    textContainer.setPaddingRelative(dpToPx(10), dpToPx(4), dpToPx(6), dpToPx(4))
                     binding.quickAccessSubtitle.maxLines = 1
-
-                    coverContainer.post {
-                        if (!coverContainer.isAttachedToWindow ||
-                            appliedMode != QuickAccessLayoutMode.COMPACT_TWO_COLUMN
-                        ) {
-                            coverContainer.touchDelegate = null
-                            return@post
-                        }
-                        val hitSize = dpToPx(40)
-                        val w = coverContainer.width
-                        val h = coverContainer.height
-                        if (w > 0 && h > 0) {
-                            val hitRect = Rect(
-                                (w - hitSize).coerceAtLeast(0),
-                                (h - hitSize).coerceAtLeast(0),
-                                w,
-                                h,
-                            )
-                            coverContainer.touchDelegate =
-                                TouchDelegate(hitRect, binding.quickAccessCoverPlayBadge)
-                        }
-                    }
                 }
 
                 QuickAccessLayoutMode.SINGLE_COLUMN -> {
-                    val coverPx = dpToPx(56)
-                    coverParams.width = coverPx
-                    coverParams.height = coverPx
-                    coverContainer.layoutParams = coverParams
-                    coverContainer.touchDelegate = null
-
                     textContainer.setPaddingRelative(dpToPx(12), dpToPx(6), dpToPx(6), dpToPx(6))
                     binding.quickAccessSubtitle.maxLines = 2
 
@@ -174,6 +207,8 @@ class HomeQuickAccessAdapter(
                     loadingView.layoutParams = loadingParams
                 }
             }
+
+            updateCoverBadgeTouchDelegate()
         }
 
         fun bindInteractiveState(item: QuickAccessItem) {
@@ -237,43 +272,35 @@ class HomeQuickAccessAdapter(
             if (boundCoverKey != nextCoverKey) {
                 boundCoverKey = nextCoverKey
                 if (item.isFavorites) {
-                    CoilUtils.dispose(binding.quickAccessImage)
-                    binding.quickAccessImage.setImageDrawable(null)
-                    binding.quickAccessImage.isVisible = false
-                    binding.quickAccessIcon.isVisible = true
-                    binding.quickAccessIcon.setImageResource(fallbackIconRes)
+                    showFavoritesTile(fallbackIconRes)
                 } else if (localCoverFile != null) {
-                    binding.quickAccessIcon.isVisible = false
-                    binding.quickAccessImage.isVisible = true
+                    prepareArtworkTile()
                     binding.quickAccessImage.load(localCoverFile) {
                         transitionFactory(NetworkOnlyCrossfadeTransitionFactory.INSTANCE)
                         listener(
                             onError = { _, _ ->
-                                binding.quickAccessImage.isVisible = false
-                                binding.quickAccessIcon.isVisible = true
-                                binding.quickAccessIcon.setImageResource(fallbackIconRes)
+                                if (boundCoverKey == nextCoverKey) {
+                                    showFallbackTile(fallbackIconRes)
+                                }
                             }
                         )
                     }
                 } else if (!item.imageUrl.isNullOrBlank()) {
-                    binding.quickAccessIcon.isVisible = false
-                    binding.quickAccessImage.isVisible = true
+                    prepareArtworkTile()
                     binding.quickAccessImage.load(item.imageUrl) {
                         transitionFactory(NetworkOnlyCrossfadeTransitionFactory.INSTANCE)
                         listener(
                             onError = { _, _ ->
-                                binding.quickAccessImage.isVisible = false
-                                binding.quickAccessIcon.isVisible = true
-                                binding.quickAccessIcon.setImageResource(fallbackIconRes)
+                                if (boundCoverKey == nextCoverKey) {
+                                    showFallbackTile(fallbackIconRes)
+                                }
                             }
                         )
                     }
                 } else {
                     CoilUtils.dispose(binding.quickAccessImage)
                     binding.quickAccessImage.setImageDrawable(null)
-                    binding.quickAccessImage.isVisible = false
-                    binding.quickAccessIcon.isVisible = true
-                    binding.quickAccessIcon.setImageResource(fallbackIconRes)
+                    showFallbackTile(fallbackIconRes)
                 }
             }
 

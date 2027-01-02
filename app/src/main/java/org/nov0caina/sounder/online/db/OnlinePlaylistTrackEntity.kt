@@ -14,5 +14,6 @@ data class OnlinePlaylistTrackEntity(
     val artist: String,
     val album: String?,
     val durationMs: Long,
-    val artworkUrl: String?
+    val artworkUrl: String?,
+    val position: Int = 0,
 )

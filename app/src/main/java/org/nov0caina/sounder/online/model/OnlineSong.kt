@@ -144,6 +144,12 @@ class OnlineSong(
                     trackId = onlineTrack.id,
                     localCoverPath = file.absolutePath,
                 )
+            } ?: onlineTrack.id.takeIf { YT_VIDEO_ID_REGEX.matches(it) }?.let { vid ->
+                OnlineCover(
+                    artworkUrl = "https://i.ytimg.com/vi/$vid/hqdefault.jpg",
+                    id = "online_cover_$vid",
+                    trackId = vid,
+                )
             }
         }
 
@@ -171,4 +177,8 @@ class OnlineSong(
 
     override fun equals(other: Any?): Boolean = other is OnlineSong && other.uid == uid
     override fun hashCode(): Int = uid.hashCode()
+
+    companion object {
+        private val YT_VIDEO_ID_REGEX = Regex("^[A-Za-z0-9_-]{11}$")
+    }
 }

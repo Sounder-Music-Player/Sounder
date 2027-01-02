@@ -8,15 +8,15 @@ import org.nov0caina.sounder.playback.persist.PersistenceDatabase_Impl
 class DatabaseSchemaStabilityTest {
 
     @Test
-    fun onlineDatabase_preservesV8SchemaAndIdentityHashes() {
+    fun onlineDatabase_preservesV9SchemaAndIdentityHashes() {
         val db = OnlineDatabase_Impl()
         val method = OnlineDatabase_Impl::class.java.getDeclaredMethod("createOpenDelegate")
         method.isAccessible = true
         val delegate = method.invoke(db) as RoomOpenDelegate
 
-        assertEquals(8, delegate.version)
-        assertEquals("1ebb5b58f12b0c322fe1c60645bd7bc9", delegate.identityHash)
-        assertEquals("4f921b5281871b2963cd2c073305edc2", delegate.legacyIdentityHash)
+        assertEquals(9, delegate.version)
+        assertEquals("708a190e489e2039304af1640a5b6a90", delegate.identityHash)
+        assertEquals("881b4bfec6ee6e77d3ca0fd101a2a783", delegate.legacyIdentityHash)
     }
 
     @Test

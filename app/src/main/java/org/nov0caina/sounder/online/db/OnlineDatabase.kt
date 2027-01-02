@@ -16,7 +16,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SavedAlbumEntity::class,
         SavedAlbumTrackEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = false
 )
 abstract class OnlineDatabase : RoomDatabase() {
@@ -169,6 +169,12 @@ abstract class OnlineDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_cached_tracks_lastPlayedMs` ON `cached_tracks` (`lastPlayedMs`)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_recent_artists_last_viewed_at` ON `recent_artists` (`last_viewed_at`)")
+            }
+        }
+
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `online_playlist_tracks` ADD COLUMN `position` INTEGER NOT NULL DEFAULT 0")
             }
         }
     }

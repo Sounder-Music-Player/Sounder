@@ -44,10 +44,15 @@ import org.oxycblt.musikr.tag.interpret.Naming
 class MusicRepositoryConcurrencyTest {
     private class FakeDao(var rows: List<OnlinePlaylistTrackEntity> = emptyList()) : OnlinePlaylistTrackDao {
         override suspend fun insertOrUpdate(track: OnlinePlaylistTrackEntity) {}
+        override suspend fun insertAll(tracks: List<OnlinePlaylistTrackEntity>) {}
         override suspend fun getByPlaylistName(playlistName: String) =
             rows.filter { it.playlistName == playlistName }
         override suspend fun getAll() = rows
         override fun observeAll(): Flow<List<OnlinePlaylistTrackEntity>> = emptyFlow()
+        override suspend fun getMaxPosition(playlistName: String): Int? =
+            rows.filter { it.playlistName == playlistName }.maxOfOrNull { it.position }
+        override suspend fun getByPlaylistAndTrackId(playlistName: String, trackId: String): OnlinePlaylistTrackEntity? =
+            rows.firstOrNull { it.playlistName == playlistName && it.trackId == trackId }
         override suspend fun delete(playlistName: String, songUid: String) {}
         override suspend fun deleteForPlaylist(playlistName: String) {}
     }

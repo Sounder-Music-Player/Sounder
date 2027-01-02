@@ -191,6 +191,25 @@ interface MusicRepository {
     suspend fun ensureOnlineTracksForPlaylist(playlistName: String, songs: List<OnlineSong>) {}
 
     /**
+     * Atomically replaces an existing online track in [playlistName] with [newTrack], preserving
+     * its exact `position` in both Room and the in-memory online track cache.
+     */
+    suspend fun replaceOnlineTrackInPlaylist(
+        playlistName: String,
+        oldTrackId: String,
+        newTrack: OnlineTrack,
+    ): Boolean = false
+
+    /**
+     * Removes an online track identified by [trackId] from [playlistName] in both Room, the
+     * in-memory online track cache, and the playlist's stored song list when present.
+     */
+    suspend fun removeOnlineTrackFromPlaylist(
+        playlistName: String,
+        trackId: String,
+    ): Boolean = false
+
+    /**
      * Optimistically remove deleted [Song]s from the in-memory [library] and immediately notify
      * active listeners on the main thread before background re-indexing finishes.
      *
@@ -361,41 +380,6 @@ internal constructor(
         }
     }
 
-    internal fun buildOnlineTracksMap(
-        onlineTracks: List<OnlinePlaylistTrackEntity>,
-        uriParser: (String) -> Uri = Uri::parse,
-    ): Map<String, List<OnlineSong>> {
-        if (onlineTracks.isEmpty()) return emptyMap()
-        val tracksByPlaylist = onlineTracks.groupBy { it.playlistName }
-        val result = HashMap<String, List<OnlineSong>>(tracksByPlaylist.size)
-        for ((pName, tracks) in tracksByPlaylist) {
-            val key = pName.lowercase(java.util.Locale.ROOT)
-            val onlineSongs = tracks.map { track ->
-                val onlineTrack = OnlineTrack(
-                    id = track.trackId,
-                    title = track.title,
-                    artist = track.artist,
-                    album = track.album,
-                    durationMs = track.durationMs,
-                    artworkUrl = track.artworkUrl
-                )
-                OnlineSong(
-                    onlineTrack,
-                    uriParser("https://www.youtube.com/watch?v=${track.trackId}")
-                )
-            }
-            val existing = result[key]
-            result[key] =
-                if (existing == null) {
-                    onlineSongs
-                } else {
-                    val seenIds = existing.mapTo(HashSet(existing.size)) { it.onlineTrack.id }
-                    existing + onlineSongs.filter { it.onlineTrack.id !in seenIds }
-                }
-        }
-        return result
-    }
-
     @Volatile override var library: MutableLibrary? = null
     @Volatile private var previousCompletedState: IndexingState.Completed? = null
     @Volatile private var currentIndexingState: IndexingState? = null
@@ -509,14 +493,30 @@ internal constructor(
         val existingIds = existingList.mapTo(HashSet(existingList.size)) { it.onlineTrack.id }
         var changed = false
         try {
+            val existingByTrackId =
+                if (existingList.isEmpty()) {
+                    emptyMap()
+                } else {
+                    onlinePlaylistTrackDao.getByPlaylistName(playlistName).associateBy { it.trackId }
+                }
+            var nextPosition =
+                if (existingList.isEmpty()) {
+                    0
+                } else {
+                    ((existingByTrackId.values.maxOfOrNull { it.position } ?: (existingList.size - 1)) + 1)
+                }
+            val entitiesToPersist = ArrayList<OnlinePlaylistTrackEntity>(songs.size)
             for (song in songs) {
                 if (song is OnlineSong) {
-                    if (existingIds.add(song.onlineTrack.id)) {
+                    val isNew = existingIds.add(song.onlineTrack.id)
+                    if (isNew) {
                         updatedList.add(song)
                         changed = true
                     }
                     val track = song.onlineTrack
-                    onlinePlaylistTrackDao.insertOrUpdate(
+                    val existingEntity = if (isNew) null else existingByTrackId[track.id]
+                    val positionToWrite = existingEntity?.position ?: nextPosition++
+                    entitiesToPersist.add(
                         OnlinePlaylistTrackEntity(
                             playlistName = playlistName,
                             songUid = song.uid.toString(),
@@ -525,10 +525,14 @@ internal constructor(
                             artist = track.artist,
                             album = track.album,
                             durationMs = track.durationMs,
-                            artworkUrl = track.artworkUrl
+                            artworkUrl = track.artworkUrl,
+                            position = positionToWrite,
                         )
                     )
                 }
+            }
+            if (entitiesToPersist.isNotEmpty()) {
+                onlinePlaylistTrackDao.insertAll(entitiesToPersist)
             }
             if (changed) {
                 onlineTracksCache = HashMap(currentMap).apply { put(key, updatedList) }
@@ -536,6 +540,117 @@ internal constructor(
         } catch (e: Exception) {
             L.w(e, "Failed to persist online track metadata")
         }
+    }
+
+    override suspend fun replaceOnlineTrackInPlaylist(
+        playlistName: String,
+        oldTrackId: String,
+        newTrack: OnlineTrack,
+    ): Boolean {
+        val replaced =
+            playlistMutex.withLock {
+                val existingEntity =
+                    onlinePlaylistTrackDao.getByPlaylistAndTrackId(playlistName, oldTrackId)
+                val preservedPosition = existingEntity?.position ?: return@withLock false
+                val newSong =
+                    OnlineSong(
+                        newTrack,
+                        Uri.parse("https://www.youtube.com/watch?v=${newTrack.id}"),
+                    )
+                onlinePlaylistTrackDao.delete(playlistName, existingEntity.songUid)
+                onlinePlaylistTrackDao.insertOrUpdate(
+                    OnlinePlaylistTrackEntity(
+                        playlistName = playlistName,
+                        songUid = newSong.uid.toString(),
+                        trackId = newTrack.id,
+                        title = newTrack.title,
+                        artist = newTrack.artist,
+                        album = newTrack.album,
+                        durationMs = newTrack.durationMs,
+                        artworkUrl = newTrack.artworkUrl,
+                        position = preservedPosition,
+                    )
+                )
+
+                val key = playlistName.lowercase(java.util.Locale.ROOT)
+                val currentMap = onlineTracksCache
+                val existingList = currentMap[key].orEmpty()
+                val updatedList =
+                    existingList.map { song ->
+                        if (song.onlineTrack.id == oldTrackId) newSong else song
+                    }
+                onlineTracksCache = HashMap(currentMap).apply { put(key, updatedList) }
+
+                val currentLibrary = synchronized(libraryLock) { library }
+                val targetPlaylist =
+                    currentLibrary?.playlists?.find {
+                        it.resolveNameSafe().equals(playlistName, ignoreCase = true)
+                    }
+                if (currentLibrary != null && targetPlaylist != null) {
+                    val rewrittenSongs =
+                        targetPlaylist.songs.map { song ->
+                            if ((song as? OnlineSong)?.onlineTrack?.id == oldTrackId ||
+                                song.uid.toString() == existingEntity.songUid
+                            ) {
+                                newSong
+                            } else {
+                                song
+                            }
+                        }
+                    val newLibrary = currentLibrary.rewritePlaylist(targetPlaylist, rewrittenSongs)
+                    synchronized(libraryLock) { this.library = newLibrary }
+                }
+                true
+            }
+        if (replaced) {
+            withContext(Dispatchers.Main) { dispatchLibraryChange(device = false, user = true) }
+        }
+        return replaced
+    }
+
+    override suspend fun removeOnlineTrackFromPlaylist(
+        playlistName: String,
+        trackId: String,
+    ): Boolean {
+        val removed =
+            playlistMutex.withLock {
+                val existingEntity =
+                    onlinePlaylistTrackDao.getByPlaylistAndTrackId(playlistName, trackId)
+                if (existingEntity != null) {
+                    onlinePlaylistTrackDao.delete(playlistName, existingEntity.songUid)
+                }
+                val key = playlistName.lowercase(java.util.Locale.ROOT)
+                val currentMap = onlineTracksCache
+                val existingList = currentMap[key].orEmpty()
+                val updatedList = existingList.filterNot { it.onlineTrack.id == trackId }
+                val cacheChanged = updatedList.size != existingList.size
+                if (cacheChanged) {
+                    onlineTracksCache = HashMap(currentMap).apply { put(key, updatedList) }
+                }
+                val currentLibrary = synchronized(libraryLock) { library }
+                val targetPlaylist =
+                    currentLibrary?.playlists?.find {
+                        it.resolveNameSafe().equals(playlistName, ignoreCase = true)
+                    }
+                var libraryChanged = false
+                if (currentLibrary != null && targetPlaylist != null) {
+                    val remainingSongs =
+                        targetPlaylist.songs.filterNot { song ->
+                            (song as? OnlineSong)?.onlineTrack?.id == trackId ||
+                                (existingEntity != null && song.uid.toString() == existingEntity.songUid)
+                        }
+                    if (remainingSongs.size != targetPlaylist.songs.size) {
+                        val newLibrary = currentLibrary.rewritePlaylist(targetPlaylist, remainingSongs)
+                        synchronized(libraryLock) { this.library = newLibrary }
+                        libraryChanged = true
+                    }
+                }
+                existingEntity != null || cacheChanged || libraryChanged
+            }
+        if (removed) {
+            withContext(Dispatchers.Main) { dispatchLibraryChange(device = false, user = true) }
+        }
+        return removed
     }
 
     override suspend fun ensureOnlineTracksForPlaylist(playlistName: String, songs: List<OnlineSong>) {
@@ -846,7 +961,45 @@ internal constructor(
         }
     }
 
-    private companion object {
-        const val PROGRESS_EMIT_INTERVAL_NS = 150_000_000L
+    internal companion object {
+        private const val PROGRESS_EMIT_INTERVAL_NS = 150_000_000L
+
+        internal fun buildOnlineTracksMap(
+            onlineTracks: List<OnlinePlaylistTrackEntity>,
+            uriParser: (String) -> Uri = Uri::parse,
+        ): Map<String, List<OnlineSong>> {
+            if (onlineTracks.isEmpty()) return emptyMap()
+            val tracksByPlaylist = onlineTracks.groupBy { it.playlistName }
+            val result = HashMap<String, List<OnlineSong>>(tracksByPlaylist.size)
+            for ((pName, tracks) in tracksByPlaylist) {
+                val key = pName.lowercase(java.util.Locale.ROOT)
+                val orderedTracks = tracks.withIndex()
+                    .sortedWith(compareBy({ it.value.position }, { it.index }))
+                    .map { it.value }
+                val onlineSongs = orderedTracks.map { track ->
+                    val onlineTrack = OnlineTrack(
+                        id = track.trackId,
+                        title = track.title,
+                        artist = track.artist,
+                        album = track.album,
+                        durationMs = track.durationMs,
+                        artworkUrl = track.artworkUrl
+                    )
+                    OnlineSong(
+                        onlineTrack,
+                        uriParser("https://www.youtube.com/watch?v=${track.trackId}")
+                    )
+                }
+                val existing = result[key]
+                result[key] =
+                    if (existing == null) {
+                        onlineSongs
+                    } else {
+                        val seenIds = existing.mapTo(HashSet(existing.size)) { it.onlineTrack.id }
+                        existing + onlineSongs.filter { it.onlineTrack.id !in seenIds }
+                    }
+            }
+            return result
+        }
     }
 }

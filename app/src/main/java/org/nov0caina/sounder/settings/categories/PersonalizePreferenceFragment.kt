@@ -28,6 +28,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.nov0caina.sounder.R
+import org.nov0caina.sounder.online.OnlineSettings
 import org.nov0caina.sounder.online.db.PlaybackRecordDao
 import org.nov0caina.sounder.settings.BasePreferenceFragment
 import org.nov0caina.sounder.settings.ui.WrappedDialogPreference
@@ -44,6 +45,7 @@ import timber.log.Timber as L
 class PersonalizePreferenceFragment : BasePreferenceFragment(R.xml.preferences_personalize) {
 
     @Inject lateinit var playbackRecordDao: PlaybackRecordDao
+    @Inject lateinit var onlineSettings: OnlineSettings
 
     override fun onOpenDialogPreference(preference: WrappedDialogPreference) {
         if (preference.key == getString(R.string.set_key_home_tabs)) {
@@ -53,22 +55,32 @@ class PersonalizePreferenceFragment : BasePreferenceFragment(R.xml.preferences_p
     }
 
     override fun onSetupPreference(preference: Preference) {
-        if (preference.key == getString(R.string.set_key_clear_listening_history)) {
-            preference.setOnPreferenceClickListener {
-                MaterialAlertDialogBuilder(requireContext())
-                    .setTitle(R.string.set_clear_listening_history)
-                    .setMessage(R.string.msg_confirm_clear_listening_history)
-                    .setPositiveButton(R.string.btn_delete) { _, _ ->
-                        viewLifecycleOwner.lifecycleScope.launch {
-                            withContext(Dispatchers.IO) {
-                                playbackRecordDao.clearAll()
-                            }
-                            context?.showToast(R.string.msg_listening_history_cleared)
-                        }
+        when (preference.key) {
+            getString(R.string.set_key_show_monthly_listening_banner) -> {
+                preference.setOnPreferenceChangeListener { _, newValue ->
+                    if (newValue == true) {
+                        onlineSettings.clearMonthlyListeningBannerSnooze()
                     }
-                    .setNegativeButton(R.string.lbl_cancel, null)
-                    .show()
-                true
+                    true
+                }
+            }
+            getString(R.string.set_key_clear_listening_history) -> {
+                preference.setOnPreferenceClickListener {
+                    MaterialAlertDialogBuilder(requireContext())
+                        .setTitle(R.string.set_clear_listening_history)
+                        .setMessage(R.string.msg_confirm_clear_listening_history)
+                        .setPositiveButton(R.string.btn_delete) { _, _ ->
+                            viewLifecycleOwner.lifecycleScope.launch {
+                                withContext(Dispatchers.IO) {
+                                    playbackRecordDao.clearAll()
+                                }
+                                context?.showToast(R.string.msg_listening_history_cleared)
+                            }
+                        }
+                        .setNegativeButton(R.string.lbl_cancel, null)
+                        .show()
+                    true
+                }
             }
         }
     }

@@ -376,6 +376,10 @@ internal constructor(
         showOuter.put(Outer.Settings)
     }
 
+    fun showPersonalizeSettings() {
+        showOuter.put(Outer.PersonalizeSettings)
+    }
+
     fun showAbout() {
         showOuter.put(Outer.About)
     }
@@ -383,6 +387,8 @@ internal constructor(
 
 sealed interface Outer {
     data object Settings : Outer
+
+    data object PersonalizeSettings : Outer
 
     data object About : Outer
 }

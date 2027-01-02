@@ -1255,6 +1255,7 @@ class MainFragment :
         val directions =
             when (outer) {
                 is Outer.Settings -> MainFragmentDirections.preferences()
+                is Outer.PersonalizeSettings -> MainFragmentDirections.personalizePreferencesDirect()
                 is Outer.About -> MainFragmentDirections.about()
                 null -> return
             }

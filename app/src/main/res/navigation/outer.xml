@@ -14,6 +14,9 @@
             android:id="@+id/preferences"
             app:destination="@id/root_preferences_fragment" />
         <action
+            android:id="@+id/personalize_preferences_direct"
+            app:destination="@id/personalize_preferences_fragment" />
+        <action
             android:id="@+id/about"
             app:destination="@id/about_fragment" />
     </fragment>

@@ -5,6 +5,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import org.nov0caina.sounder.R
+import org.nov0caina.sounder.home.MonthlyListeningBannerPolicy
 import org.nov0caina.sounder.online.model.AudioQuality
 import org.nov0caina.sounder.settings.Settings
 
@@ -34,6 +35,12 @@ interface OnlineSettings : Settings<OnlineSettings.Listener> {
     val showMonthlyListeningBanner: Boolean
         get() = true
     fun setShowMonthlyListeningBanner(show: Boolean) {}
+    val monthlyListeningBannerDismissedAtMs: Long
+        get() = 0L
+    val monthlyListeningBannerDismissedMonthKey: String
+        get() = ""
+    fun dismissMonthlyListeningBanner(nowMs: Long = System.currentTimeMillis()) {}
+    fun clearMonthlyListeningBannerSnooze() {}
     val downloadStorage: StorageDestination
     fun setDownloadStorage(destination: StorageDestination)
     val streamingCacheSizeMb: Int
@@ -69,6 +76,10 @@ class OnlineSettingsImpl @Inject constructor(
         const val DEFAULT_STREAMING_CACHE_MB = 300
         private const val KEY_SEED_ROTATION_CURSOR = "internal_seed_rotation_cursor"
         private const val KEY_RECENT_ROTATED_SEEDS = "internal_recent_rotated_seeds"
+        private const val KEY_MONTHLY_BANNER_DISMISSED_AT_MS =
+            "internal_monthly_banner_dismissed_at_ms"
+        private const val KEY_MONTHLY_BANNER_DISMISSED_MONTH_KEY =
+            "internal_monthly_banner_dismissed_month_key"
         private const val MAX_ROTATED_SEEDS_HISTORY = 4
 
         internal fun nextRotationCursor(current: Int, poolSize: Int): Int {
@@ -135,7 +146,34 @@ class OnlineSettingsImpl @Inject constructor(
 
     override fun setShowMonthlyListeningBanner(show: Boolean) {
         val key = context.getString(R.string.set_key_show_monthly_listening_banner)
-        sharedPreferences.edit().putBoolean(key, show).apply()
+        sharedPreferences.edit().apply {
+            putBoolean(key, show)
+            if (show) {
+                putLong(KEY_MONTHLY_BANNER_DISMISSED_AT_MS, 0L)
+                putString(KEY_MONTHLY_BANNER_DISMISSED_MONTH_KEY, "")
+            }
+        }.apply()
+    }
+
+    override val monthlyListeningBannerDismissedAtMs: Long
+        get() = sharedPreferences.getLong(KEY_MONTHLY_BANNER_DISMISSED_AT_MS, 0L)
+
+    override val monthlyListeningBannerDismissedMonthKey: String
+        get() = sharedPreferences.getString(KEY_MONTHLY_BANNER_DISMISSED_MONTH_KEY, "").orEmpty()
+
+    override fun dismissMonthlyListeningBanner(nowMs: Long) {
+        val monthKey = MonthlyListeningBannerPolicy.monthKeyForTimestamp(nowMs)
+        sharedPreferences.edit()
+            .putLong(KEY_MONTHLY_BANNER_DISMISSED_AT_MS, nowMs)
+            .putString(KEY_MONTHLY_BANNER_DISMISSED_MONTH_KEY, monthKey)
+            .apply()
+    }
+
+    override fun clearMonthlyListeningBannerSnooze() {
+        sharedPreferences.edit()
+            .putLong(KEY_MONTHLY_BANNER_DISMISSED_AT_MS, 0L)
+            .putString(KEY_MONTHLY_BANNER_DISMISSED_MONTH_KEY, "")
+            .apply()
     }
 
     override val downloadStorage: StorageDestination
@@ -200,8 +238,13 @@ class OnlineSettingsImpl @Inject constructor(
                 cachedShowKpop = sharedPreferences.getBoolean(key, true)
                 listener.onGenreVisibilityChanged()
             }
-            context.getString(R.string.set_key_local_listening_insights),
+            context.getString(R.string.set_key_local_listening_insights) -> {
+                listener.onListeningInsightsChanged()
+            }
             context.getString(R.string.set_key_show_monthly_listening_banner) -> {
+                if (sharedPreferences.getBoolean(key, true)) {
+                    clearMonthlyListeningBannerSnooze()
+                }
                 listener.onListeningInsightsChanged()
             }
         }

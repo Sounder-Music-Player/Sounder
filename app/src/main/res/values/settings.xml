@@ -75,6 +75,7 @@
     <string name="set_key_auto_download_favorites" translatable="false">sounder_auto_download_favorites</string>
     <string name="set_key_download_storage" translatable="false">sounder_download_storage</string>
     <string name="set_key_migrate_library" translatable="false">sounder_migrate_library</string>
+    <string name="set_key_external_playlist_migration" translatable="false">sounder_external_playlist_migration</string>
     <string name="set_key_direct_deletion" translatable="false">sounder_direct_deletion</string>
     <string name="set_key_streaming_cache_size" translatable="false">sounder_streaming_cache_size</string>
     <string name="set_key_clear_streaming_cache" translatable="false">sounder_clear_streaming_cache</string>

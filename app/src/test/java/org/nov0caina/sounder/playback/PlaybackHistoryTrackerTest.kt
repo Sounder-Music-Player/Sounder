@@ -56,6 +56,16 @@ class PlaybackHistoryTrackerTest {
         override suspend fun getTotalPlayedMsSince(sinceTimestampMs: Long): Long =
             records.value.filter { it.timestamp >= sinceTimestampMs }.sumOf { it.playedMs }
 
+        override suspend fun getRecordsBetween(
+            fromMs: Long,
+            toMs: Long,
+            limit: Int,
+        ): List<PlaybackRecord> =
+            records.value
+                .filter { it.timestamp >= fromMs && it.timestamp < toMs }
+                .sortedByDescending { it.timestamp }
+                .take(limit)
+
         override suspend fun updateStaleArtworkUrl(title: String, artist: String, artworkUrl: String): Int {
             var updated = 0
             val targetTitle = title.trim().lowercase()

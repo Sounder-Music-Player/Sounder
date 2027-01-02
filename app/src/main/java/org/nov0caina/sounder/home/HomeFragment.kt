@@ -45,6 +45,7 @@ import androidx.navigation.fragment.findNavController
 import androidx.viewpager2.adapter.FragmentStateAdapter
 import androidx.viewpager2.widget.ViewPager2
 import com.google.android.material.appbar.AppBarLayout
+import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.transition.MaterialSharedAxis
 import dagger.hilt.android.AndroidEntryPoint
@@ -53,8 +54,13 @@ import kotlinx.coroutines.launch
 import org.nov0caina.sounder.R
 import org.nov0caina.sounder.databinding.FragmentHomeBinding
 import org.nov0caina.sounder.online.OnlineSettings
+import org.nov0caina.sounder.online.cache.OfflineNoticeAnchor
+import org.nov0caina.sounder.online.cache.OfflineNotificationPolicy
 import org.nov0caina.sounder.online.db.PlaybackRecord
 import org.nov0caina.sounder.online.db.PlaybackRecordDao
+import com.google.android.material.bottomsheet.BackportBottomSheetBehavior
+import org.nov0caina.sounder.playback.PlaybackBottomSheetBehavior
+import org.nov0caina.sounder.util.coordinatorLayoutBehavior
 import org.nov0caina.sounder.detail.DetailViewModel
 import org.nov0caina.sounder.detail.Show
 import org.nov0caina.sounder.home.list.AlbumListFragment
@@ -97,6 +103,9 @@ class HomeFragment : SelectionFragment<FragmentHomeBinding>(), ScrollableToTop {
     @Inject lateinit var playbackRecordDao: PlaybackRecordDao
     @Inject lateinit var onlineSettings: OnlineSettings
     private var latestMonthlyPlayedMs: Long = 0L
+    private var listeningBannerController: MonthlyListeningBannerController? = null
+    private var hasRenderedBannerOnce: Boolean = false
+    private var wasBannerVisible: Boolean = false
     private var homePagerAdapter: HomePagerAdapter? = null
     private var scrollToTopController: ScrollToTopPillController? = null
     private var attachedTabScrollTarget: View? = null
@@ -161,9 +170,29 @@ class HomeFragment : SelectionFragment<FragmentHomeBinding>(), ScrollableToTop {
             MenuCompat.setGroupDividerEnabled(menu, true)
         }
 
-        binding.homeListeningSummaryCloseBtn.setOnClickListener {
-            onlineSettings.setShowMonthlyListeningBanner(false)
-            updateListeningSummary(binding, latestMonthlyPlayedMs)
+        listeningBannerController =
+            MonthlyListeningBannerController(
+                card = binding.homeListeningSummaryCard,
+                closeButton = binding.homeListeningSummaryCloseBtn,
+                onOpenSummary = ::openMonthlyListeningSheet,
+                onDismissed = ::handleBannerDismissed,
+            )
+
+        requireActivity().supportFragmentManager.setFragmentResultListener(
+            MonthlyListeningBottomSheetFragment.REQUEST_KEY_BANNER_ACTION,
+            viewLifecycleOwner,
+        ) { _, result ->
+            when (result.getString(MonthlyListeningBottomSheetFragment.EXTRA_ACTION)) {
+                MonthlyListeningBottomSheetFragment.ACTION_SNOOZE -> {
+                    listeningBannerController?.animateCollapse(
+                        slideDirection = 0f,
+                        notifyDismiss = true,
+                    )
+                }
+                MonthlyListeningBottomSheetFragment.ACTION_OPEN_SEARCH -> {
+                    findNavController().navigateSafe(HomeFragmentDirections.search())
+                }
+            }
         }
 
         binding.homePager.apply {
@@ -232,7 +261,7 @@ class HomeFragment : SelectionFragment<FragmentHomeBinding>(), ScrollableToTop {
                     .collect { totalMs ->
                         latestMonthlyPlayedMs = totalMs
                         val b = this@HomeFragment.binding ?: return@collect
-                        updateListeningSummary(b, totalMs)
+                        updateListeningSummary(b, totalMs, allowAnimateEntrance = hasRenderedBannerOnce)
                     }
             }
         }
@@ -241,37 +270,113 @@ class HomeFragment : SelectionFragment<FragmentHomeBinding>(), ScrollableToTop {
     override fun onResume() {
         super.onResume()
         val binding = binding ?: return
-        updateListeningSummary(binding, latestMonthlyPlayedMs)
+        updateListeningSummary(binding, latestMonthlyPlayedMs, allowAnimateEntrance = hasRenderedBannerOnce)
     }
 
-    private fun updateListeningSummary(binding: FragmentHomeBinding, totalMs: Long) {
-        if (!onlineSettings.enableLocalListeningInsights ||
-            !onlineSettings.showMonthlyListeningBanner ||
-            totalMs < 60_000L
+    private fun updateListeningSummary(
+        binding: FragmentHomeBinding,
+        totalMs: Long,
+        allowAnimateEntrance: Boolean = false,
+    ) {
+        val state =
+            MonthlyListeningBannerPolicy.evaluate(
+                insightsEnabled = onlineSettings.enableLocalListeningInsights,
+                masterBannerEnabled = onlineSettings.showMonthlyListeningBanner,
+                monthlyPlayedMs = totalMs,
+                dismissedAtMs = onlineSettings.monthlyListeningBannerDismissedAtMs,
+                dismissedMonthKey = onlineSettings.monthlyListeningBannerDismissedMonthKey,
+            )
+        val controller = listeningBannerController ?: return
+        when (state) {
+            MonthlyBannerUiState.Hidden -> {
+                if (hasRenderedBannerOnce && wasBannerVisible && allowAnimateEntrance) {
+                    controller.animateCollapse(slideDirection = 0f, notifyDismiss = false)
+                } else {
+                    controller.setVisibleImmediate(false)
+                }
+                wasBannerVisible = false
+            }
+            is MonthlyBannerUiState.Visible -> {
+                binding.homeListeningSummaryText.text =
+                    if (state.hours > 0) {
+                        getString(R.string.fmt_monthly_listening_hours, state.hours, state.minutes)
+                    } else {
+                        getString(R.string.fmt_monthly_listening_minutes, state.minutes)
+                    }
+                if (allowAnimateEntrance && hasRenderedBannerOnce && !wasBannerVisible) {
+                    controller.animateExpand()
+                } else {
+                    controller.setVisibleImmediate(true)
+                }
+                wasBannerVisible = true
+            }
+        }
+        hasRenderedBannerOnce = true
+    }
+
+    private fun openMonthlyListeningSheet() {
+        val fm = requireActivity().supportFragmentManager
+        if (fm.findFragmentByTag(MonthlyListeningBottomSheetFragment.TAG) == null) {
+            MonthlyListeningBottomSheetFragment.newInstance()
+                .show(fm, MonthlyListeningBottomSheetFragment.TAG)
+        }
+    }
+
+    private fun handleBannerDismissed() {
+        onlineSettings.dismissMonthlyListeningBanner()
+        wasBannerVisible = false
+        showBannerSnoozedSnackbar()
+    }
+
+    private fun showBannerSnoozedSnackbar() {
+        val act = activity ?: return
+        val contentRoot = act.findViewById<View>(android.R.id.content) ?: return
+        val playbackSheet = act.findViewById<View>(R.id.playback_sheet)
+        val playbackBar = act.findViewById<View>(R.id.playback_bar_fragment)
+        val bottomNav = act.findViewById<View>(R.id.main_bottom_nav)
+        val isMiniPlayerCollapsedVisible =
+            playbackSheet != null &&
+                playbackSheet.isVisible &&
+                (playbackSheet.coordinatorLayoutBehavior as? PlaybackBottomSheetBehavior)?.state ==
+                BackportBottomSheetBehavior.STATE_COLLAPSED
+
+        val snackbar =
+            Snackbar.make(contentRoot, R.string.msg_monthly_banner_snoozed, Snackbar.LENGTH_LONG)
+        when (
+            OfflineNotificationPolicy.selectAnchor(
+                isPlaybackBarCollapsedVisible = isMiniPlayerCollapsedVisible,
+                isBottomNavVisible = bottomNav?.isVisible == true,
+            )
         ) {
-            binding.homeListeningSummaryCard.isVisible = false
-            return
+            OfflineNoticeAnchor.PLAYBACK_MINI_PLAYER -> {
+                if (playbackBar != null) snackbar.anchorView = playbackBar
+            }
+            OfflineNoticeAnchor.BOTTOM_NAV -> {
+                if (bottomNav != null) snackbar.anchorView = bottomNav
+            }
+            OfflineNoticeAnchor.NONE -> Unit
         }
-        val totalMinutes = (totalMs / 60_000L).toInt()
-        val hours = totalMinutes / 60
-        val minutes = totalMinutes % 60
-        binding.homeListeningSummaryText.text = if (hours > 0) {
-            getString(R.string.fmt_monthly_listening_hours, hours, minutes)
-        } else {
-            getString(R.string.fmt_monthly_listening_minutes, minutes)
+        snackbar.setAction(R.string.lbl_undo) {
+            onlineSettings.clearMonthlyListeningBannerSnooze()
+            wasBannerVisible = false
+            val currentBinding = binding ?: return@setAction
+            updateListeningSummary(currentBinding, latestMonthlyPlayedMs, allowAnimateEntrance = true)
         }
-        binding.homeListeningSummaryCard.isVisible = true
+        snackbar.show()
     }
 
     override fun onDestroyBinding(binding: FragmentHomeBinding) {
         super.onDestroyBinding(binding)
+        listeningBannerController?.detach()
+        listeningBannerController = null
+        hasRenderedBannerOnce = false
+        wasBannerVisible = false
         scrollToTopController?.detach()
         scrollToTopController = null
         attachedTabScrollTarget = null
         binding.homeTabs.removeOnTabSelectedListener(tabSelectedListener)
         homePagerAdapter = null
         binding.homeLayout.setOnDragListener(null)
-        binding.homeListeningSummaryCloseBtn.setOnClickListener(null)
         binding.homeNormalToolbar.setOnMenuItemClickListener(null)
     }
 

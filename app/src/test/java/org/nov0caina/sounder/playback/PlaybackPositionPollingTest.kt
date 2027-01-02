@@ -55,6 +55,7 @@ class PlaybackPositionPollingTest {
             override suspend fun getTopArtistsSince(sinceTimestampMs: Long, limit: Int): List<ArtistPlayCount> = emptyList()
             override fun observeTotalPlayedMsSince(sinceTimestampMs: Long): Flow<Long> = MutableStateFlow(0L)
             override suspend fun getTotalPlayedMsSince(sinceTimestampMs: Long): Long = 0L
+            override suspend fun getRecordsBetween(fromMs: Long, toMs: Long, limit: Int): List<PlaybackRecord> = emptyList()
             override suspend fun updateStaleArtworkUrl(title: String, artist: String, artworkUrl: String): Int = 0
             override suspend fun clearAll() { inserted.value = emptyList() }
         }

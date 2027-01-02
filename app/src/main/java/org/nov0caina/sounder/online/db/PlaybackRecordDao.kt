@@ -50,6 +50,16 @@ interface PlaybackRecordDao {
 
     @Query(
         """
+        SELECT * FROM playback_records
+        WHERE timestamp >= :fromMs AND timestamp < :toMs
+        ORDER BY timestamp DESC
+        LIMIT :limit
+        """
+    )
+    suspend fun getRecordsBetween(fromMs: Long, toMs: Long, limit: Int = 5000): List<PlaybackRecord>
+
+    @Query(
+        """
         UPDATE playback_records
         SET artwork_url = :artworkUrl
         WHERE LOWER(TRIM(title)) = LOWER(TRIM(:title))

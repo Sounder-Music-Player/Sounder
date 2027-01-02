@@ -72,6 +72,8 @@ class AboutFragment : ViewBindingFragment<FragmentAboutBinding>() {
         }
         binding.aboutVersion.text = BuildConfig.VERSION_NAME
         binding.aboutCheckUpdates.setOnClickListener { performManualUpdateCheck() }
+        binding.aboutWebsiteUrl.text = DISPLAY_WEBSITE
+        binding.aboutWebsite.setOnClickListener { requireContext().openInBrowser(LINK_WEBSITE) }
         binding.aboutCode.setOnClickListener { requireContext().openInBrowser(LINK_SOURCE) }
         binding.aboutWiki.setOnClickListener { requireContext().openInBrowser(LINK_WIKI) }
         binding.aboutLicenses.setOnClickListener { requireContext().openInBrowser(LINK_LICENSES) }
@@ -151,6 +153,8 @@ class AboutFragment : ViewBindingFragment<FragmentAboutBinding>() {
     }
 
     private companion object {
+        const val LINK_WEBSITE = "https://sounder-music-player.github.io"
+        const val DISPLAY_WEBSITE = "sounder-music-player.github.io"
         const val LINK_SOURCE = "https://github.com/Sounder-Music-Player/Sounder"
         const val LINK_WIKI = "$LINK_SOURCE/wiki"
         const val LINK_LICENSES = "$LINK_WIKI/Licenses"

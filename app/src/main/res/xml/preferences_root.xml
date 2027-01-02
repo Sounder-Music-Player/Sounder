@@ -53,6 +53,12 @@
             app:title="@string/lbl_scan_device" />
 
         <Preference
+            app:icon="@drawable/ic_migrate_playlists_24"
+            app:key="@string/set_key_external_playlist_migration"
+            app:summary="@string/set_migrate_external_playlists_desc"
+            app:title="@string/lbl_bring_playlists_to_sounder" />
+
+        <Preference
             app:icon="@drawable/ic_delete_24"
             app:key="@string/set_key_direct_deletion"
             app:summary="@string/set_direct_deletion_desc"

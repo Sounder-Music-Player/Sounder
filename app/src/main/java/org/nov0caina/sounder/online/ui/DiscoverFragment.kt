@@ -47,7 +47,9 @@ import org.nov0caina.sounder.music.resolve
 import org.nov0caina.sounder.music.resolveNames
 import org.nov0caina.sounder.online.OnlineSettings
 import org.nov0caina.sounder.online.download.DownloadStatus
+import org.nov0caina.sounder.online.migration.ui.ExternalMigrationDialogFragment
 import org.nov0caina.sounder.online.model.HomeMoodItem
+import org.nov0caina.sounder.support.SupportBottomSheetDialogFragment
 import org.nov0caina.sounder.online.model.OnlineAlbumSummary
 import org.nov0caina.sounder.online.model.OnlineArtistSummary
 import org.nov0caina.sounder.online.model.OnlineSearchResult
@@ -210,6 +212,20 @@ class DiscoverFragment : ViewBindingFragment<FragmentDiscoverBinding>(), Scrolla
                 R.id.action_settings -> {
                     hideSearchKeyboard(binding)
                     homeModel.showSettings()
+                    true
+                }
+                R.id.action_migrate_playlists -> {
+                    hideSearchKeyboard(binding)
+                    homeModel.showPlaylistMigrations()
+                    true
+                }
+                R.id.action_support_project -> {
+                    hideSearchKeyboard(binding)
+                    val fm = requireActivity().supportFragmentManager
+                    if (fm.findFragmentByTag(SupportBottomSheetDialogFragment.TAG) == null) {
+                        SupportBottomSheetDialogFragment.newInstance()
+                            .show(fm, SupportBottomSheetDialogFragment.TAG)
+                    }
                     true
                 }
                 R.id.action_about -> {

@@ -33,6 +33,10 @@
         android:icon="@drawable/ic_import_24"
         android:title="@string/lbl_import" />
     <item
+        android:id="@+id/action_import_external"
+        android:icon="@drawable/ic_migrate_playlists_24"
+        android:title="@string/lbl_import_from_platform" />
+    <item
         android:id="@+id/action_export"
         android:icon="@drawable/ic_save_24"
         android:title="@string/lbl_export" />

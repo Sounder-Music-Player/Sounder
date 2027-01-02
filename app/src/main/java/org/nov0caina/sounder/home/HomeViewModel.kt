@@ -383,6 +383,14 @@ internal constructor(
     fun showAbout() {
         showOuter.put(Outer.About)
     }
+
+    fun showPlaylistMigrations(
+        prefillText: String? = null,
+        targetPlaylistName: String? = null,
+        openCsvTab: Boolean = false,
+    ) {
+        showOuter.put(Outer.PlaylistMigrations(prefillText, targetPlaylistName, openCsvTab))
+    }
 }
 
 sealed interface Outer {
@@ -391,4 +399,10 @@ sealed interface Outer {
     data object PersonalizeSettings : Outer
 
     data object About : Outer
+
+    data class PlaylistMigrations(
+        val prefillText: String? = null,
+        val targetPlaylistName: String? = null,
+        val openCsvTab: Boolean = false,
+    ) : Outer
 }

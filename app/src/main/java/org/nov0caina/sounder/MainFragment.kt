@@ -73,6 +73,8 @@ import org.nov0caina.sounder.online.cache.OfflineNoticeAnchor
 import org.nov0caina.sounder.online.cache.OfflineNotificationPolicy
 import org.nov0caina.sounder.online.cache.StreamingCacheManager
 import org.nov0caina.sounder.online.download.DownloadManager
+import org.nov0caina.sounder.online.migration.ui.ExternalMigrationBridge
+import org.nov0caina.sounder.online.migration.ui.ExternalMigrationDialogFragment
 import org.nov0caina.sounder.online.model.OnlineSong
 import org.nov0caina.sounder.playback.OpenPanel
 import org.nov0caina.sounder.playback.PlaybackBarFragment
@@ -435,6 +437,17 @@ class MainFragment :
         collect(listModel.menu.flow, ::handleMenu)
         collect(musicModel.playlistDecision.flow, ::handlePlaylistDecision)
         collect(musicModel.playlistMessage.flow, ::handlePlaylistMessage)
+        collect(ExternalMigrationBridge.pendingSharedText) { sharedText ->
+            if (!sharedText.isNullOrBlank()) {
+                val consumed = ExternalMigrationBridge.consumeSharedText() ?: return@collect
+                homeModel.showPlaylistMigrations(prefillText = consumed)
+            }
+        }
+        collect(ExternalMigrationBridge.pendingOpenMigrationCenter) { open ->
+            if (open && ExternalMigrationBridge.consumeOpenMigrationCenter()) {
+                homeModel.showPlaylistMigrations()
+            }
+        }
         collect(playbackModel.playbackDecision.flow, ::handlePlaybackDecision)
         collectImmediately(detailModel.editedPlaylist, detailBackCallback::invalidateEnabled)
         collectImmediately(homeModel.showOuter.flow, ::handleShowOuter)
@@ -776,6 +789,10 @@ class MainFragment :
             R.id.action_import_playlist -> {
                 L.d("Importing playlist")
                 musicModel.importPlaylist()
+            }
+            R.id.action_import_external_playlist -> {
+                L.d("Opening external playlist migration center")
+                homeModel.showPlaylistMigrations()
             }
             else -> {}
         }
@@ -1257,6 +1274,11 @@ class MainFragment :
                 is Outer.Settings -> MainFragmentDirections.preferences()
                 is Outer.PersonalizeSettings -> MainFragmentDirections.personalizePreferencesDirect()
                 is Outer.About -> MainFragmentDirections.about()
+                is Outer.PlaylistMigrations -> MainFragmentDirections.playlistMigrations(
+                    prefillText = outer.prefillText,
+                    targetPlaylistName = outer.targetPlaylistName,
+                    openCsvTab = outer.openCsvTab,
+                )
                 null -> return
             }
         findNavController().navigateSafe(directions)

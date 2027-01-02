@@ -30,6 +30,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import org.nov0caina.sounder.R
 import org.nov0caina.sounder.music.MusicViewModel
 import org.nov0caina.sounder.music.locations.DeviceMusicScanLauncher
+import org.nov0caina.sounder.online.migration.ui.ExternalMigrationDialogFragment
 import org.nov0caina.sounder.settings.ui.WrappedDialogPreference
 import org.nov0caina.sounder.support.SupportBottomSheetDialogFragment
 import org.nov0caina.sounder.util.StoragePermissionHelper
@@ -124,6 +125,11 @@ class RootPreferenceFragment : BasePreferenceFragment(R.xml.preferences_root) {
                     SupportBottomSheetDialogFragment.newInstance()
                         .show(childFragmentManager, SupportBottomSheetDialogFragment.TAG)
                 }
+            }
+            getString(R.string.set_key_external_playlist_migration) -> {
+                L.d("Navigating to external playlist migration center")
+                findNavController()
+                    .navigateSafe(RootPreferenceFragmentDirections.playlistMigrations())
             }
             getString(R.string.set_key_direct_deletion) -> {
                 val context = requireContext()

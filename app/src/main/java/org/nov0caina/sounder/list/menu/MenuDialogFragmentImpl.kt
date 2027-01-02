@@ -45,6 +45,7 @@ import org.nov0caina.sounder.databinding.DialogMenuBinding
 import org.nov0caina.sounder.detail.DetailViewModel
 import org.nov0caina.sounder.image.ArtistCoverManager
 import org.nov0caina.sounder.list.ListViewModel
+import org.nov0caina.sounder.home.HomeViewModel
 import org.nov0caina.sounder.music.MusicRepository
 import org.nov0caina.sounder.music.MusicViewModel
 import org.nov0caina.sounder.music.resolve
@@ -53,6 +54,7 @@ import org.nov0caina.sounder.music.resolveNames
 import org.nov0caina.sounder.online.download.BatchDownloadActionHelper
 import org.nov0caina.sounder.online.download.DownloadManager
 import org.nov0caina.sounder.online.download.PlaylistDownloadResolver
+import org.nov0caina.sounder.online.migration.ui.ExternalMigrationDialogFragment
 import org.nov0caina.sounder.online.exclusion.RecommendationExclusionManager
 import org.nov0caina.sounder.online.innertube.InnerTubeParser
 import org.nov0caina.sounder.online.model.OnlineAlbumDetail
@@ -980,6 +982,13 @@ class PlaylistMenuDialogFragment : MenuDialogFragment<Menu.ForPlaylist>() {
                 musicModel.renamePlaylist(menu.playlist)
             }
             R.id.action_import -> musicModel.importPlaylist(target = menu.playlist)
+            R.id.action_import_external -> {
+                val act = activity ?: return
+                val home = ViewModelProvider(act)[HomeViewModel::class.java]
+                home.showPlaylistMigrations(
+                    targetPlaylistName = menu.playlist.resolveName(requireContext()),
+                )
+            }
             R.id.action_export -> musicModel.exportPlaylist(menu.playlist)
             R.id.action_delete -> {
                 val context = requireContext()

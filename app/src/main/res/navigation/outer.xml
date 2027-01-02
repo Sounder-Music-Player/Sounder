@@ -19,6 +19,9 @@
         <action
             android:id="@+id/about"
             app:destination="@id/about_fragment" />
+        <action
+            android:id="@+id/playlist_migrations"
+            app:destination="@id/playlist_migrations_fragment" />
     </fragment>
     <fragment
         android:id="@+id/root_preferences_fragment"
@@ -42,6 +45,9 @@
         <action
             android:id="@+id/music_locations_settings"
             app:destination="@id/music_locations_dialog" />
+        <action
+            android:id="@+id/playlist_migrations"
+            app:destination="@id/playlist_migrations_fragment" />
     </fragment>
 
     <fragment
@@ -137,4 +143,25 @@
         android:name="org.nov0caina.sounder.settings.ExcludedContentFragment"
         android:label="excluded_content_fragment"
         tools:layout="@layout/fragment_excluded_content" />
+
+    <fragment
+        android:id="@+id/playlist_migrations_fragment"
+        android:name="org.nov0caina.sounder.online.migration.ui.PlaylistMigrationsFragment"
+        android:label="playlist_migrations_fragment"
+        tools:layout="@layout/fragment_playlist_migrations">
+        <argument
+            android:name="prefillText"
+            android:defaultValue="@null"
+            app:argType="string"
+            app:nullable="true" />
+        <argument
+            android:name="targetPlaylistName"
+            android:defaultValue="@null"
+            app:argType="string"
+            app:nullable="true" />
+        <argument
+            android:name="openCsvTab"
+            android:defaultValue="false"
+            app:argType="boolean" />
+    </fragment>
 </navigation>

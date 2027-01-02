@@ -58,8 +58,10 @@ import org.nov0caina.sounder.online.cache.OfflineNoticeAnchor
 import org.nov0caina.sounder.online.cache.OfflineNotificationPolicy
 import org.nov0caina.sounder.online.db.PlaybackRecord
 import org.nov0caina.sounder.online.db.PlaybackRecordDao
+import org.nov0caina.sounder.online.migration.ui.ExternalMigrationDialogFragment
 import com.google.android.material.bottomsheet.BackportBottomSheetBehavior
 import org.nov0caina.sounder.playback.PlaybackBottomSheetBehavior
+import org.nov0caina.sounder.support.SupportBottomSheetDialogFragment
 import org.nov0caina.sounder.util.coordinatorLayoutBehavior
 import org.nov0caina.sounder.detail.DetailViewModel
 import org.nov0caina.sounder.detail.Show
@@ -395,6 +397,20 @@ class HomeFragment : SelectionFragment<FragmentHomeBinding>(), ScrollableToTop {
             R.id.action_settings -> {
                 L.d("Navigating to preferences")
                 homeModel.showSettings()
+                true
+            }
+            R.id.action_migrate_playlists -> {
+                L.d("Opening external playlist migration center")
+                homeModel.showPlaylistMigrations()
+                true
+            }
+            R.id.action_support_project -> {
+                L.d("Opening project support bottom sheet")
+                val fm = requireActivity().supportFragmentManager
+                if (fm.findFragmentByTag(SupportBottomSheetDialogFragment.TAG) == null) {
+                    SupportBottomSheetDialogFragment.newInstance()
+                        .show(fm, SupportBottomSheetDialogFragment.TAG)
+                }
                 true
             }
             R.id.action_about -> {

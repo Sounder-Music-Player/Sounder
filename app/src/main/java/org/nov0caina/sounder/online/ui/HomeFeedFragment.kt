@@ -51,6 +51,7 @@ import org.nov0caina.sounder.databinding.LayoutOfflineBackupHeaderBinding
 import org.nov0caina.sounder.databinding.LayoutOfflineStateBinding
 import org.nov0caina.sounder.online.cache.StreamingCacheManager
 import org.nov0caina.sounder.online.download.DownloadStatus
+import org.nov0caina.sounder.online.migration.ui.ExternalMigrationDialogFragment
 import org.nov0caina.sounder.online.model.HomeFeedData
 import org.nov0caina.sounder.online.model.OnlineAlbumSummary
 import org.nov0caina.sounder.online.model.OnlineArtistSummary
@@ -241,6 +242,18 @@ class HomeFeedFragment : ViewBindingFragment<FragmentHomeFeedBinding>(), Scrolla
             when (item.itemId) {
                 R.id.action_settings -> {
                     homeModel.showSettings()
+                    true
+                }
+                R.id.action_migrate_playlists -> {
+                    homeModel.showPlaylistMigrations()
+                    true
+                }
+                R.id.action_support_project -> {
+                    val fm = requireActivity().supportFragmentManager
+                    if (fm.findFragmentByTag(SupportBottomSheetDialogFragment.TAG) == null) {
+                        SupportBottomSheetDialogFragment.newInstance()
+                            .show(fm, SupportBottomSheetDialogFragment.TAG)
+                    }
                     true
                 }
                 R.id.action_about -> {

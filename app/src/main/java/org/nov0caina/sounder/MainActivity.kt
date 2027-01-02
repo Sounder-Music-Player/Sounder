@@ -45,6 +45,8 @@ import javax.inject.Inject
 import kotlinx.coroutines.launch
 import org.nov0caina.sounder.databinding.ActivityMainBinding
 import org.nov0caina.sounder.music.MusicViewModel
+import org.nov0caina.sounder.online.migration.PlaylistMigrationWorker
+import org.nov0caina.sounder.online.migration.ui.ExternalMigrationBridge
 import org.nov0caina.sounder.playback.PlaybackViewModel
 import org.nov0caina.sounder.playback.state.DeferredPlayback
 import org.nov0caina.sounder.ui.SplashTransitionHelper
@@ -243,11 +245,24 @@ class MainActivity : AppCompatActivity() {
             L.d("Already used this intent")
             return true
         }
+        if (intent.getBooleanExtra(PlaylistMigrationWorker.EXTRA_OPEN_MIGRATION_CENTER, false)) {
+            intent.removeExtra(PlaylistMigrationWorker.EXTRA_OPEN_MIGRATION_CENTER)
+            ExternalMigrationBridge.postOpenMigrationCenter()
+            return false
+        }
         intent.putExtra(KEY_INTENT_USED, true)
 
         val action =
             when (intent.action) {
                 Intent.ACTION_VIEW -> DeferredPlayback.Open(intent.data ?: return false)
+                Intent.ACTION_SEND -> {
+                    val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)
+                    if (!sharedText.isNullOrBlank()) {
+                        L.d("Received shared text for external playlist migration")
+                        ExternalMigrationBridge.postSharedText(sharedText)
+                    }
+                    return false
+                }
                 SounderApplication.INTENT_KEY_SHORTCUT_SHUFFLE -> DeferredPlayback.ShuffleAll
                 else -> {
                     L.w("Unexpected intent ${intent.action}")

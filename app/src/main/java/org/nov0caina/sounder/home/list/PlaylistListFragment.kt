@@ -25,8 +25,10 @@ import android.view.ViewGroup
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.fragment.app.activityViewModels
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import org.nov0caina.sounder.R
-import org.nov0caina.sounder.databinding.FragmentHomeListBinding
+import org.nov0caina.sounder.databinding.FragmentPlaylistListBinding
 import org.nov0caina.sounder.detail.DetailViewModel
 import org.nov0caina.sounder.home.HomeFragment
 import org.nov0caina.sounder.home.HomeViewModel
@@ -40,6 +42,9 @@ import org.nov0caina.sounder.list.sort.Sort
 import org.nov0caina.sounder.music.IndexingState
 import org.nov0caina.sounder.music.MusicViewModel
 import org.nov0caina.sounder.music.resolveName
+import org.nov0caina.sounder.online.migration.MigrationJobStatus
+import org.nov0caina.sounder.online.migration.MigrationReport
+import org.nov0caina.sounder.online.migration.MigrationReportStore
 import org.nov0caina.sounder.playback.PlaybackViewModel
 import org.nov0caina.sounder.playback.formatDurationMsPopup
 import org.nov0caina.sounder.ui.ScrollableToTop
@@ -56,11 +61,13 @@ import org.oxycblt.musikr.Song
  *
  * @author Alexander Capehart (OxygenCobalt)
  */
+@AndroidEntryPoint
 class PlaylistListFragment :
-    ListFragment<Playlist, FragmentHomeListBinding>(),
+    ListFragment<Playlist, FragmentPlaylistListBinding>(),
     FastScrollRecyclerView.PopupProvider,
     FastScrollRecyclerView.Listener,
     ScrollableToTop {
+    @Inject lateinit var migrationReportStore: MigrationReportStore
     private val homeModel: HomeViewModel by activityViewModels()
     private val detailModel: DetailViewModel by activityViewModels()
     override val listModel: ListViewModel by activityViewModels()
@@ -69,9 +76,9 @@ class PlaylistListFragment :
     private val playlistAdapter = PlaylistAdapter(this)
 
     override fun onCreateBinding(inflater: LayoutInflater) =
-        FragmentHomeListBinding.inflate(inflater)
+        FragmentPlaylistListBinding.inflate(inflater)
 
-    override fun onBindingCreated(binding: FragmentHomeListBinding, savedInstanceState: Bundle?) {
+    override fun onBindingCreated(binding: FragmentPlaylistListBinding, savedInstanceState: Bundle?) {
         super.onBindingCreated(binding, savedInstanceState)
 
         binding.homeRecycler.apply {
@@ -87,6 +94,10 @@ class PlaylistListFragment :
         }
         binding.homeNoMusicMsg.text = getString(R.string.lng_empty_playlists)
 
+        binding.playlistMigrationBanner.setOnClickListener {
+            homeModel.showPlaylistMigrations()
+        }
+
         collectImmediately(homeModel.playlistList, ::updatePlaylists)
         collectImmediately(
             homeModel.empty,
@@ -101,6 +112,7 @@ class PlaylistListFragment :
             playbackModel.isPlaying,
             ::updatePlayback,
         )
+        collectImmediately(migrationReportStore.reports, ::updateMigrationBanner)
         collect(org.nov0caina.sounder.image.PlaylistCoverManager.coverChanges) {
             if (playlistAdapter.itemCount > 0) {
                 playlistAdapter.notifyItemRangeChanged(0, playlistAdapter.itemCount)
@@ -109,13 +121,53 @@ class PlaylistListFragment :
         (parentFragment as? HomeFragment)?.onChildScrollViewReady(this)
     }
 
+    private fun updateMigrationBanner(reports: List<MigrationReport>) {
+        val binding = binding ?: return
+        val running = reports.filter { it.status == MigrationJobStatus.RUNNING }
+        val queuedCount = reports.count { it.status == MigrationJobStatus.QUEUED }
+        val visible = running.isNotEmpty() || queuedCount > 0
+        binding.playlistMigrationBanner.isVisible = visible
+        if (!visible) return
+
+        val total = running.sumOf { it.totalTracks }
+        val resolved = running.sumOf { it.resolvedTracks }
+        val pct = if (total > 0) ((resolved * 100) / total).coerceIn(0, 100) else 0
+        binding.playlistMigrationBannerProgress.isIndeterminate = total <= 0
+        if (total > 0) {
+            binding.playlistMigrationBannerProgress.max = total
+            binding.playlistMigrationBannerProgress.progress = resolved
+        }
+
+        val text = when {
+            running.size > 1 && queuedCount > 0 -> getString(
+                R.string.fmt_migration_banner_multi_queued,
+                running.size,
+                queuedCount,
+            )
+            running.size > 1 -> getString(R.string.fmt_migration_banner_multi, running.size)
+            running.size == 1 && queuedCount > 0 -> getString(
+                R.string.fmt_migration_banner_single_queued,
+                running.first().currentPlaylistName ?: getString(R.string.lbl_playlist),
+                pct,
+                queuedCount,
+            )
+            running.size == 1 -> getString(
+                R.string.fmt_migration_banner_single,
+                running.first().currentPlaylistName ?: getString(R.string.lbl_playlist),
+                pct,
+            )
+            else -> getString(R.string.fmt_migration_banner_queued_only, queuedCount)
+        }
+        binding.playlistMigrationBannerText.text = text
+    }
+
     override fun getScrollTargetView(): View? = binding?.homeRecycler
 
     override fun scrollToTop() {
         binding?.homeRecycler?.let { SmartScrollToTop.scrollRecyclerToTop(it) }
     }
 
-    override fun onDestroyBinding(binding: FragmentHomeListBinding) {
+    override fun onDestroyBinding(binding: FragmentPlaylistListBinding) {
         super.onDestroyBinding(binding)
         binding.homeRecycler.apply {
             adapter = null

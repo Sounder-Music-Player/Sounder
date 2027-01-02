@@ -39,6 +39,7 @@ import org.nov0caina.sounder.detail.list.DiscHeader
 import org.nov0caina.sounder.detail.list.EditHeader
 import org.nov0caina.sounder.detail.list.SongProperty
 import org.nov0caina.sounder.detail.list.SortHeader
+import org.nov0caina.sounder.image.coil.extractOrderedDistinctCovers
 import org.nov0caina.sounder.list.BasicHeader
 import org.nov0caina.sounder.list.Item
 import org.nov0caina.sounder.list.ListSettings
@@ -52,6 +53,7 @@ import org.nov0caina.sounder.playback.PlaySong
 import org.nov0caina.sounder.playback.PlaybackSettings
 import org.nov0caina.sounder.util.Event
 import org.nov0caina.sounder.util.MutableEvent
+import org.nov0caina.sounder.util.SongMatcher
 import org.nov0caina.sounder.util.unlikelyToBeNull
 import org.oxycblt.musikr.Album
 import org.oxycblt.musikr.Artist
@@ -180,6 +182,17 @@ internal constructor(
     val currentPlaylist: StateFlow<Playlist?>
         field = MutableStateFlow<Playlist?>(null)
 
+    /** Precomputed off-main-thread snapshot for responsive rendering of large playlists. */
+    data class PlaylistUiSnapshot(
+        val uid: Music.UID,
+        val deduplicatedSongs: List<Song>,
+        val totalDurationMs: Long,
+        val hasDistinctCovers: Boolean,
+    )
+
+    private val _playlistUiSnapshot = MutableStateFlow<PlaylistUiSnapshot?>(null)
+    val playlistUiSnapshot: StateFlow<PlaylistUiSnapshot?> = _playlistUiSnapshot
+
     private val _playlistSongList = MutableStateFlow(listOf<Item>())
 
     /** The current list data derived from [currentPlaylist] */
@@ -211,6 +224,7 @@ internal constructor(
     @Volatile private var activeArtistUid: Music.UID? = null
     @Volatile private var activeGenreUid: Music.UID? = null
     @Volatile private var activePlaylistUid: Music.UID? = null
+    @Volatile private var lastRenderedPlaylistUid: Music.UID? = null
 
     init {
         detailGenerator.attach()
@@ -681,12 +695,31 @@ internal constructor(
         val edited = editedPlaylist.value
         if (edited == null) {
             val playlist = detailGenerator.playlist(uid)
+            val isNewPlaylist = lastRenderedPlaylistUid != uid
+            lastRenderedPlaylistUid = uid
+            if (playlist != null) {
+                val sectionSongs = playlist.sections
+                    .filterIsInstance<DetailSection.Songs>()
+                    .flatMap { it.items }
+                val deduped = SongMatcher.deduplicateSongs(sectionSongs)
+                val totalDur = deduped.sumOf { it.durationMs }
+                val hasCovers = extractOrderedDistinctCovers(deduped, limit = 4).isNotEmpty()
+                _playlistUiSnapshot.value = PlaylistUiSnapshot(
+                    uid = uid,
+                    deduplicatedSongs = deduped,
+                    totalDurationMs = totalDur,
+                    hasDistinctCovers = hasCovers,
+                )
+            } else {
+                _playlistUiSnapshot.value = null
+            }
+            val effectiveInstructions = if (isNewPlaylist) UpdateInstructions.Replace(0) else instructions
             refreshDetail(
                 playlist,
                 currentPlaylist,
                 _playlistSongList,
                 playlistSongInstructions,
-                null,
+                if (effectiveInstructions is UpdateInstructions.Replace) -1 else null,
             ) {
                 EditHeader(it)
             }

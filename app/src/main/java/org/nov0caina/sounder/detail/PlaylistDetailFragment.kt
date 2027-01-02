@@ -127,6 +127,7 @@ class PlaylistDetailFragment :
         collectImmediately(
             detailModel.currentPlaylist,
             detailModel.editedPlaylist,
+            detailModel.playlistUiSnapshot,
             ::updatePlaylist,
         )
         collectImmediately(detailModel.playlistSongList, ::updateList)
@@ -160,7 +161,11 @@ class PlaylistDetailFragment :
             }
         }
         collect(org.nov0caina.sounder.image.PlaylistCoverManager.coverChanges) {
-            updatePlaylist(detailModel.currentPlaylist.value, detailModel.editedPlaylist.value)
+            updatePlaylist(
+                detailModel.currentPlaylist.value,
+                detailModel.editedPlaylist.value,
+                detailModel.playlistUiSnapshot.value,
+            )
         }
     }
 
@@ -224,7 +229,8 @@ class PlaylistDetailFragment :
     }
 
     private fun playPlaylist(playlist: Playlist, shuffle: Boolean) {
-        val allSongs = SongMatcher.deduplicateSongs(
+        val snapshot = detailModel.playlistUiSnapshot.value?.takeIf { it.uid == playlist.uid }
+        val allSongs = snapshot?.deduplicatedSongs ?: SongMatcher.deduplicateSongs(
             playlist.songs + musicRepository.getOnlineTracksForPlaylist(playlist.name.resolve(requireContext())),
             requireContext()
         )
@@ -328,7 +334,11 @@ class PlaylistDetailFragment :
         findNavController().navigateSafe(PlaylistDetailFragmentDirections.sort())
     }
 
-    private fun updatePlaylist(playlist: Playlist?, editedPlaylist: List<Song>?) {
+    private fun updatePlaylist(
+        playlist: Playlist?,
+        editedPlaylist: List<Song>?,
+        snapshot: DetailViewModel.PlaylistUiSnapshot?,
+    ) {
         if (playlist == null) {
             // Playlist we were showing no longer exists.
             findNavController().navigateUp()
@@ -340,10 +350,8 @@ class PlaylistDetailFragment :
         binding.detailEditToolbar.title =
             getString(R.string.fmt_editing, resolvedName)
 
-        val allSongs = SongMatcher.deduplicateSongs(
-            playlist.songs + musicRepository.getOnlineTracksForPlaylist(resolvedName),
-            requireContext()
-        )
+        val matchingSnapshot = snapshot?.takeIf { it.uid == playlist.uid }
+        val allSongs = matchingSnapshot?.deduplicatedSongs ?: playlist.songs
 
         if (editedPlaylist != null) {
             L.d("Binding edited playlist image")
@@ -359,11 +367,20 @@ class PlaylistDetailFragment :
 
         val songs = editedPlaylist ?: allSongs
         val customCoverFile = PlaylistCoverManager.getCoverFile(requireContext(), resolvedName)
-        if (customCoverFile == null && extractOrderedDistinctCovers(songs).isEmpty()) {
+        val hasDistinctCovers = if (editedPlaylist == null && matchingSnapshot != null) {
+            matchingSnapshot.hasDistinctCovers
+        } else {
+            extractOrderedDistinctCovers(songs, limit = 4).isNotEmpty()
+        }
+        if (customCoverFile == null && !hasDistinctCovers) {
             clearHeaderGlow()
         }
 
-        val durationMs = songs.sumOf { it.durationMs }
+        val durationMs = if (editedPlaylist == null && matchingSnapshot != null) {
+            matchingSnapshot.totalDurationMs
+        } else {
+            songs.sumOf { it.durationMs }
+        }
         // The song count of the playlist maps to the info text.
         binding.detailInfo.text =
             if (songs.isNotEmpty()) {

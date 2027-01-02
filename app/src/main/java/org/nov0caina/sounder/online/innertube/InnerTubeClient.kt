@@ -1174,6 +1174,64 @@ open class InnerTubeClient(
         }
     }
 
+    /**
+     * Additive migration helper to fetch a browse or continuation page from InnerTube.
+     * Does not alter any existing ATV filtering behavior.
+     */
+    open internal suspend fun fetchBrowseWithContinuation(
+        browseId: String? = null,
+        continuation: String? = null,
+        params: String? = null,
+        hl: String = "en",
+    ): String? = withContext(Dispatchers.IO) {
+        fetchBrowseJson(
+            browseId = browseId.orEmpty(),
+            params = params,
+            continuation = continuation,
+            hl = hl,
+        )
+    }
+
+    /**
+     * Resolves a YouTube / YouTube Music URL (such as `/@handle`) to its canonical channel
+     * `browseId` (`UC...`) via `/youtubei/v1/navigation/resolve_url`.
+     */
+    open internal suspend fun resolveNavigationBrowseId(url: String): String? = withContext(Dispatchers.IO) {
+        try {
+            val payload = JSONObject().apply {
+                put("context", JSONObject().apply {
+                    put("client", JSONObject().apply {
+                        put("clientName", "WEB_REMIX")
+                        put("clientVersion", "1.20240101.01.00")
+                        put("hl", "en")
+                        put("gl", deviceCountryProvider())
+                    })
+                })
+                put("url", url)
+            }
+            val request = Request.Builder()
+                .url("https://music.youtube.com/youtubei/v1/navigation/resolve_url")
+                .post(payload.toString().toRequestBody(jsonMediaType))
+                .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+                .header("Referer", "https://music.youtube.com/")
+                .build()
+            httpClient.newCall(request).awaitResponse().use { response ->
+                if (!response.isSuccessful) return@withContext null
+                val body = response.body?.string() ?: return@withContext null
+                val root = JSONObject(body)
+                root.optJSONObject("endpoint")
+                    ?.optJSONObject("browseEndpoint")
+                    ?.optString("browseId")
+                    ?.takeIf { it.isNotBlank() }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            L.w(e, "Failed to resolve YouTube navigation URL: %s", url)
+            null
+        }
+    }
+
     open internal suspend fun resolveNativeCategoryContent(cleanQuery: String): OnlineSearchResult {
         val directoryEntries = getOrFetchMoodsDirectory()
         val matched = matchMoodGenreEntry(directoryEntries, cleanQuery) ?: return OnlineSearchResult()
@@ -2298,6 +2356,59 @@ open class InnerTubeClient(
         }
     }
 
+    open internal suspend fun fetchSearchPayloadStrict(query: String, params: String? = null): OnlineSearchResult = withContext(Dispatchers.IO) {
+        if (query.isBlank()) return@withContext OnlineSearchResult()
+
+        val requestBodyJson = JSONObject().apply {
+            put("context", JSONObject().apply {
+                put("client", JSONObject().apply {
+                    put("clientName", "WEB_REMIX")
+                    put("clientVersion", "1.20240101.01.00")
+                    put("hl", "en")
+                    put("gl", deviceCountryProvider())
+                })
+            })
+            put("query", query)
+            if (!params.isNullOrBlank()) {
+                put("params", params)
+            }
+        }
+
+        val request = Request.Builder()
+            .url("https://music.youtube.com/youtubei/v1/search")
+            .post(requestBodyJson.toString().toRequestBody(jsonMediaType))
+            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+            .header("Referer", "https://music.youtube.com/")
+            .build()
+
+        try {
+            httpClient.newCall(request).awaitResponse().use { response ->
+                if (!response.isSuccessful) {
+                    L.w("Strict search failed with HTTP code: %d", response.code)
+                    if (response.code == 429 || response.code >= 500) {
+                        throw java.io.IOException("InnerTube search failed with HTTP ${response.code}")
+                    }
+                    throw java.io.IOException("InnerTube search failed with HTTP ${response.code}")
+                }
+
+                val responseBody = response.body?.string()
+                    ?: throw java.io.IOException("InnerTube search returned empty body")
+                val root = JSONObject(responseBody)
+                return@withContext InnerTubeParser.parseMultiCategorySearch(
+                    root,
+                    isSongsOnlyContext = params == PARAMS_SONGS
+                )
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: java.io.IOException) {
+            throw e
+        } catch (e: Exception) {
+            L.w(e, "Error executing strict search for query: %s", query)
+            throw java.io.IOException("InnerTube search parse/runtime failure: ${e.message}", e)
+        }
+    }
+
     /**
      * Fetches predictive search suggestions and direct music entity shortcuts from YouTube Music's
      * `/youtubei/v1/music/get_search_suggestions` endpoint. Degrades silently to
@@ -2582,6 +2693,18 @@ open class InnerTubeClient(
         fetchWatchNextJsonAsync(videoId, playlistId, continuation)
     }
 
+    /**
+     * Strictly verifies whether a YouTube video ID maps to an official `MUSIC_VIDEO_TYPE_ATV`
+     * track (or ATV counterpart) via `/youtubei/v1/next`. Returns null for OMV/UGC entries.
+     */
+    open internal suspend fun verifyAtvTrackByVideoId(videoId: String): OnlineTrack? =
+        withContext(Dispatchers.IO) {
+            val cleaned = videoId.trim()
+            if (cleaned.isBlank()) return@withContext null
+            val json = fetchWatchNextJsonAsync(cleaned, null, null) ?: return@withContext null
+            InnerTubeParser.parseVerifiedAtvTrack(json, cleaned)
+        }
+
     private suspend fun fetchWatchNextJsonAsync(
         videoId: String?,
         playlistId: String?,
@@ -2676,6 +2799,15 @@ open class InnerTubeClient(
      */
     open suspend fun searchSongsLightweight(query: String): List<OnlineTrack> =
         fetchSearchPayload(query, params = PARAMS_SONGS).tracks
+
+    /**
+     * Strict variant for background migration: enforces the exact same `PARAMS_SONGS` and
+     * `MUSIC_VIDEO_TYPE_ATV` filter as [searchSongsLightweight], but propagates HTTP 429/5xx and
+     * [java.io.IOException] failures instead of returning an empty result so retry backoff and
+     * the network circuit breaker trigger reliably.
+     */
+    open suspend fun searchSongsLightweightStrict(query: String): List<OnlineTrack> =
+        fetchSearchPayloadStrict(query, params = PARAMS_SONGS).tracks
 
     /**
      * Browses artist overview (name, avatar/header URL, top songs, initial releases) without

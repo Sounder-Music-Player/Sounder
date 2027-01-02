@@ -2985,4 +2985,462 @@ object InnerTubeParser {
 
         return prioritizeExplicitTracks(tracks)
     }
+
+    /**
+     * Represents a single entry extracted from a YouTube / YouTube Music playlist during
+     * migration, explicitly tagged with whether it is confirmed `MUSIC_VIDEO_TYPE_ATV`.
+     * Non-ATV entries (`OMV`/`UGC`) are never imported directly; they are only used as search
+     * seeds for an ATV-only upgrade lookup.
+     */
+    internal data class MigrationYouTubeItem(
+        val videoId: String?,
+        val title: String,
+        val artist: String,
+        val album: String? = null,
+        val durationMs: Long? = null,
+        val artworkUrl: String? = null,
+        val isAtv: Boolean = false,
+    )
+
+    internal data class MigrationPlaylistPage(
+        val title: String? = null,
+        val coverUrl: String? = null,
+        val items: List<MigrationYouTubeItem> = emptyList(),
+        val continuationToken: String? = null,
+    )
+
+    internal data class MigrationChannelPlaylist(
+        val browseId: String,
+        val title: String,
+        val trackCount: Int? = null,
+        val coverUrl: String? = null,
+    )
+
+    internal data class MigrationChannelPlaylistsResult(
+        val playlists: List<MigrationChannelPlaylist> = emptyList(),
+        val playlistsTabBrowseId: String? = null,
+        val playlistsTabParams: String? = null,
+        val continuationToken: String? = null,
+    )
+
+    /**
+     * Parses a YouTube / YouTube Music playlist browse or continuation response for migration.
+     * Strictly classifies `isAtv = (musicVideoType == MUSIC_VIDEO_TYPE_ATV)` without modifying
+     * [parseTrackItem] or [parsePlaylistBrowseTracks].
+     */
+    internal fun parseMigrationPlaylistPage(jsonString: String): MigrationPlaylistPage {
+        if (jsonString.isBlank()) return MigrationPlaylistPage()
+        val items = mutableListOf<MigrationYouTubeItem>()
+        var title: String? = null
+        var coverUrl: String? = null
+        var continuationToken: String? = null
+
+        try {
+            val root = JSONObject(jsonString)
+
+            // Header title and cover art (present on initial browse page)
+            val header = root.optJSONObject("header")
+            val headerRenderer = header?.optJSONObject("musicDetailHeaderRenderer")
+                ?: header?.optJSONObject("musicEditablePlaylistDetailHeaderRenderer")
+                    ?.optJSONObject("header")
+                    ?.optJSONObject("musicDetailHeaderRenderer")
+                ?: header?.optJSONObject("musicResponsiveHeaderRenderer")
+            if (headerRenderer != null) {
+                title = headerRenderer.optJSONObject("title")
+                    ?.optJSONArray("runs")
+                    ?.let { runs -> (0 until runs.length()).joinToString("") { runs.getJSONObject(it).optString("text") } }
+                    ?.trim()
+                    ?.takeIf { it.isNotBlank() }
+                val headerThumbs = headerRenderer.optJSONObject("thumbnail")
+                    ?.optJSONObject("croppedSquareThumbnailRenderer")
+                    ?.optJSONObject("thumbnail")
+                    ?.optJSONArray("thumbnails")
+                    ?: headerRenderer.optJSONObject("thumbnail")
+                        ?.optJSONObject("musicThumbnailRenderer")
+                        ?.optJSONObject("thumbnail")
+                        ?.optJSONArray("thumbnails")
+                if (headerThumbs != null && headerThumbs.length() > 0) {
+                    val last = headerThumbs.getJSONObject(headerThumbs.length() - 1).optString("url")
+                    if (last.isNotBlank()) coverUrl = upgradeArtworkResolution(last)
+                }
+            }
+
+            // Collect item containers from initial browse OR continuation payloads
+            val itemArrays = mutableListOf<JSONArray>()
+            val shelfCandidates = mutableListOf<JSONObject>()
+
+            val contentsRoot = root.optJSONObject("contents")
+            val sectionArrays = listOfNotNull(
+                contentsRoot?.optJSONObject("twoColumnBrowseResultsRenderer")
+                    ?.optJSONObject("secondaryContents")
+                    ?.optJSONObject("sectionListRenderer")
+                    ?.optJSONArray("contents"),
+                contentsRoot?.optJSONObject("singleColumnBrowseResultsRenderer")
+                    ?.optJSONArray("tabs")
+                    ?.optJSONObject(0)
+                    ?.optJSONObject("tabRenderer")
+                    ?.optJSONObject("content")
+                    ?.optJSONObject("sectionListRenderer")
+                    ?.optJSONArray("contents"),
+            )
+            for (sections in sectionArrays) {
+                for (i in 0 until sections.length()) {
+                    val sec = sections.optJSONObject(i) ?: continue
+                    val shelf = sec.optJSONObject("musicPlaylistShelfRenderer")
+                        ?: sec.optJSONObject("musicShelfRenderer")
+                        ?: continue
+                    shelfCandidates.add(shelf)
+                    shelf.optJSONArray("contents")?.let(itemArrays::add)
+                }
+            }
+
+            // Two-column primary tab often holds the header renderer
+            if (title == null || coverUrl == null) {
+                val primarySections = contentsRoot?.optJSONObject("twoColumnBrowseResultsRenderer")
+                    ?.optJSONArray("tabs")
+                    ?.optJSONObject(0)
+                    ?.optJSONObject("tabRenderer")
+                    ?.optJSONObject("content")
+                    ?.optJSONObject("sectionListRenderer")
+                    ?.optJSONArray("contents")
+                if (primarySections != null) {
+                    for (i in 0 until primarySections.length()) {
+                        val h = primarySections.optJSONObject(i)?.optJSONObject("musicResponsiveHeaderRenderer")
+                            ?: primarySections.optJSONObject(i)?.optJSONObject("musicDetailHeaderRenderer")
+                            ?: continue
+                        if (title == null) {
+                            title = h.optJSONObject("title")?.optJSONArray("runs")
+                                ?.optJSONObject(0)?.optString("text")?.trim()?.takeIf { it.isNotBlank() }
+                        }
+                        if (coverUrl == null) {
+                            val thumbs = h.optJSONObject("thumbnail")
+                                ?.optJSONObject("musicThumbnailRenderer")
+                                ?.optJSONObject("thumbnail")
+                                ?.optJSONArray("thumbnails")
+                            if (thumbs != null && thumbs.length() > 0) {
+                                val u = thumbs.getJSONObject(thumbs.length() - 1).optString("url")
+                                if (u.isNotBlank()) coverUrl = upgradeArtworkResolution(u)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Continuation response items
+            val contContents = root.optJSONObject("continuationContents")
+            val contShelf = contContents?.optJSONObject("musicPlaylistShelfContinuation")
+                ?: contContents?.optJSONObject("musicShelfContinuation")
+            if (contShelf != null) {
+                shelfCandidates.add(contShelf)
+                contShelf.optJSONArray("contents")?.let(itemArrays::add)
+            }
+
+            // Modern onResponseReceivedActions continuation format
+            val receivedActions = root.optJSONArray("onResponseReceivedActions")
+            if (receivedActions != null) {
+                for (i in 0 until receivedActions.length()) {
+                    val appendAction = receivedActions.optJSONObject(i)
+                        ?.optJSONObject("appendContinuationItemsAction") ?: continue
+                    appendAction.optJSONArray("continuationItems")?.let(itemArrays::add)
+                }
+            }
+
+            for (arr in itemArrays) {
+                for (j in 0 until arr.length()) {
+                    val entry = arr.optJSONObject(j) ?: continue
+                    val contItem = entry.optJSONObject("continuationItemRenderer")
+                    if (contItem != null && continuationToken == null) {
+                        continuationToken = contItem.optJSONObject("continuationEndpoint")
+                            ?.optJSONObject("continuationCommand")
+                            ?.optString("token")
+                            ?.takeIf { it.isNotBlank() }
+                        continue
+                    }
+                    val renderer = entry.optJSONObject("musicResponsiveListItemRenderer") ?: continue
+                    parseMigrationTrackItem(renderer)?.let(items::add)
+                }
+            }
+
+            if (continuationToken == null) {
+                for (shelf in shelfCandidates) {
+                    val token = extractContinuationFromShelf(shelf)
+                    if (!token.isNullOrBlank()) {
+                        continuationToken = token
+                        break
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            L.w(e, "Failed to parse migration playlist page")
+        }
+
+        return MigrationPlaylistPage(
+            title = title,
+            coverUrl = coverUrl,
+            items = items,
+            continuationToken = continuationToken,
+        )
+    }
+
+    private fun parseMigrationTrackItem(renderer: JSONObject): MigrationYouTubeItem? {
+        val videoId = renderer.optJSONObject("playlistItemData")?.optString("videoId")
+            ?.takeIf { it.isNotBlank() }
+            ?: renderer.optJSONObject("doubleTapCommand")?.optJSONObject("watchEndpoint")?.optString("videoId")
+                ?.takeIf { it.isNotBlank() }
+            ?: renderer.optJSONObject("navigationEndpoint")?.optJSONObject("watchEndpoint")?.optString("videoId")
+                ?.takeIf { it.isNotBlank() }
+            ?: renderer.optJSONObject("overlay")
+                ?.optJSONObject("musicItemThumbnailOverlayRenderer")
+                ?.optJSONObject("content")
+                ?.optJSONObject("musicPlayButtonRenderer")
+                ?.optJSONObject("playNavigationEndpoint")
+                ?.optJSONObject("watchEndpoint")
+                ?.optString("videoId")
+                ?.takeIf { it.isNotBlank() }
+
+        val flexColumns = renderer.optJSONArray("flexColumns") ?: return null
+        if (flexColumns.length() < 2) return null
+
+        val col0Runs = flexColumns.optJSONObject(0)
+            ?.optJSONObject("musicResponsiveListItemFlexColumnRenderer")
+            ?.optJSONObject("text")
+            ?.optJSONArray("runs") ?: return null
+        val title = col0Runs.optJSONObject(0)?.optString("text")?.trim().orEmpty()
+        if (title.isBlank()) return null
+
+        val col1Runs = flexColumns.optJSONObject(1)
+            ?.optJSONObject("musicResponsiveListItemFlexColumnRenderer")
+            ?.optJSONObject("text")
+            ?.optJSONArray("runs")
+        var artist = ""
+        var album: String? = null
+        var durationMs: Long? = null
+        if (col1Runs != null) {
+            val artistParts = mutableListOf<String>()
+            for (i in 0 until col1Runs.length()) {
+                val run = col1Runs.optJSONObject(i) ?: continue
+                val text = run.optString("text").trim()
+                if (text.isBlank() || text == "•" || text == "·" || text == "&" || text == ",") continue
+                if (DURATION_REGEX.matches(text)) {
+                    durationMs = parseDuration(text).takeIf { it > 0L }
+                    continue
+                }
+                val pageType = run.optJSONObject("navigationEndpoint")
+                    ?.optJSONObject("browseEndpoint")
+                    ?.optJSONObject("browseEndpointContextSupportedConfigs")
+                    ?.optJSONObject("browseEndpointContextMusicConfig")
+                    ?.optString("pageType")
+                    .orEmpty()
+                when (pageType) {
+                    "MUSIC_PAGE_TYPE_ALBUM" -> if (album == null) album = text
+                    "MUSIC_PAGE_TYPE_ARTIST", "MUSIC_PAGE_TYPE_USER_CHANNEL" -> artistParts.add(text)
+                    else -> if (artistParts.isEmpty() && !text.contains("views", ignoreCase = true) && !text.contains("plays", ignoreCase = true)) {
+                        artistParts.add(text)
+                    }
+                }
+            }
+            artist = artistParts.joinToString(", ")
+        }
+
+        if (durationMs == null) {
+            val fixedCols = renderer.optJSONArray("fixedColumns")
+            if (fixedCols != null) {
+                for (i in 0 until fixedCols.length()) {
+                    val fixedRuns = fixedCols.optJSONObject(i)
+                        ?.optJSONObject("musicResponsiveListItemFixedColumnRenderer")
+                        ?.optJSONObject("text")
+                        ?.optJSONArray("runs") ?: continue
+                    for (j in 0 until fixedRuns.length()) {
+                        val t = fixedRuns.optJSONObject(j)?.optString("text")?.trim().orEmpty()
+                        if (DURATION_REGEX.matches(t)) {
+                            durationMs = parseDuration(t).takeIf { it > 0L }
+                            break
+                        }
+                    }
+                    if (durationMs != null) break
+                }
+            }
+        }
+
+        if (album == null && flexColumns.length() >= 3) {
+            val col2Runs = flexColumns.optJSONObject(2)
+                ?.optJSONObject("musicResponsiveListItemFlexColumnRenderer")
+                ?.optJSONObject("text")
+                ?.optJSONArray("runs")
+            val candidate = col2Runs?.optJSONObject(0)?.optString("text")?.trim()
+            if (!candidate.isNullOrBlank() && !DURATION_REGEX.matches(candidate)) {
+                album = candidate
+            }
+        }
+
+        if (artist.isBlank()) return null
+
+        val thumbnails = renderer.optJSONObject("thumbnail")
+            ?.optJSONObject("musicThumbnailRenderer")
+            ?.optJSONObject("thumbnail")
+            ?.optJSONArray("thumbnails")
+        val artworkUrl = if (thumbnails != null && thumbnails.length() > 0) {
+            thumbnails.optJSONObject(thumbnails.length() - 1)?.optString("url")
+                ?.takeIf { it.isNotBlank() }
+                ?.let(::upgradeArtworkResolution)
+        } else {
+            null
+        }
+
+        // Strict ATV check: ONLY explicit MUSIC_VIDEO_TYPE_ATV counts as confirmed ATV.
+        val musicVideoType = extractMusicVideoType(renderer)
+        val isAtv = musicVideoType == MUSIC_VIDEO_TYPE_ATV && !videoId.isNullOrBlank()
+
+        return MigrationYouTubeItem(
+            videoId = videoId,
+            title = title,
+            artist = artist,
+            album = album,
+            durationMs = durationMs,
+            artworkUrl = artworkUrl,
+            isAtv = isAtv,
+        )
+    }
+
+    /**
+     * Extracts public playlists (and any dedicated Playlists tab endpoint) from a YouTube Music
+     * channel / profile browse response.
+     */
+    internal fun parseChannelPublicPlaylists(jsonString: String): MigrationChannelPlaylistsResult {
+        if (jsonString.isBlank()) return MigrationChannelPlaylistsResult()
+        val playlists = mutableListOf<MigrationChannelPlaylist>()
+        val seenIds = HashSet<String>()
+        var playlistsTabBrowseId: String? = null
+        var playlistsTabParams: String? = null
+        var continuationToken: String? = null
+
+        try {
+            val root = JSONObject(jsonString)
+            val tabs = root.optJSONObject("contents")
+                ?.optJSONObject("singleColumnBrowseResultsRenderer")
+                ?.optJSONArray("tabs")
+            if (tabs != null) {
+                for (i in 0 until tabs.length()) {
+                    val tab = tabs.optJSONObject(i)?.optJSONObject("tabRenderer") ?: continue
+                    val tabTitle = tab.optString("title").lowercase()
+                    val ep = tab.optJSONObject("endpoint")?.optJSONObject("browseEndpoint")
+                    if (playlistsTabBrowseId == null && ep != null &&
+                        (tabTitle.contains("playlist") || tabTitle.contains("lista"))
+                    ) {
+                        playlistsTabBrowseId = ep.optString("browseId").takeIf { it.isNotBlank() }
+                        playlistsTabParams = ep.optString("params").takeIf { it.isNotBlank() }
+                    }
+                }
+            }
+
+            fun collectPlaylists(node: Any?) {
+                when (node) {
+                    is JSONObject -> {
+                        val twoRow = node.optJSONObject("musicTwoRowItemRenderer")
+                        if (twoRow != null) {
+                            val bId = twoRow.optJSONObject("navigationEndpoint")
+                                ?.optJSONObject("browseEndpoint")
+                                ?.optString("browseId")
+                                ?.takeIf { it.startsWith("VL") || it.startsWith("PL") }
+                            val title = twoRow.optJSONObject("title")?.optJSONArray("runs")
+                                ?.optJSONObject(0)?.optString("text")?.trim().orEmpty()
+                            if (bId != null && title.isNotBlank() && seenIds.add(bId)) {
+                                val thumbs = twoRow.optJSONObject("thumbnailRenderer")
+                                    ?.optJSONObject("musicThumbnailRenderer")
+                                    ?.optJSONObject("thumbnail")
+                                    ?.optJSONArray("thumbnails")
+                                val cover = if (thumbs != null && thumbs.length() > 0) {
+                                    thumbs.optJSONObject(thumbs.length() - 1)?.optString("url")
+                                        ?.takeIf { it.isNotBlank() }?.let(::upgradeArtworkResolution)
+                                } else null
+                                val subtitle = twoRow.optJSONObject("subtitle")?.optJSONArray("runs")
+                                    ?.let { runs -> (0 until runs.length()).joinToString("") { runs.optJSONObject(it)?.optString("text").orEmpty() } }
+                                    .orEmpty()
+                                val count = Regex("""(\d+)\s+(?:song|track|cancion|canción|video|item)""", RegexOption.IGNORE_CASE)
+                                    .find(subtitle)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                                playlists.add(
+                                    MigrationChannelPlaylist(
+                                        browseId = if (bId.startsWith("VL")) bId else "VL$bId",
+                                        title = title,
+                                        trackCount = count,
+                                        coverUrl = cover,
+                                    )
+                                )
+                            }
+                        }
+                        val gridShelf = node.optJSONObject("gridRenderer")
+                        if (gridShelf != null && continuationToken == null) {
+                            continuationToken = gridShelf.optJSONArray("continuations")
+                                ?.optJSONObject(0)
+                                ?.optJSONObject("nextContinuationData")
+                                ?.optString("continuation")
+                                ?.takeIf { it.isNotBlank() }
+                        }
+                        val keys = node.keys()
+                        while (keys.hasNext()) {
+                            collectPlaylists(node.opt(keys.next()))
+                        }
+                    }
+                    is JSONArray -> {
+                        for (i in 0 until node.length()) {
+                            collectPlaylists(node.opt(i))
+                        }
+                    }
+                }
+            }
+
+            collectPlaylists(root)
+        } catch (e: Exception) {
+            L.w(e, "Failed to parse YouTube Music channel playlists")
+        }
+
+        return MigrationChannelPlaylistsResult(
+            playlists = playlists,
+            playlistsTabBrowseId = playlistsTabBrowseId,
+            playlistsTabParams = playlistsTabParams,
+            continuationToken = continuationToken,
+        )
+    }
+
+    /**
+     * Strictly verifies a single YouTube video ID from a `/youtubei/v1/next` payload, returning
+     * an [OnlineTrack] ONLY when its panel renderer (or official ATV counterpart) is explicitly
+     * marked `MUSIC_VIDEO_TYPE_ATV`. Never returns OMV or UGC entries.
+     */
+    internal fun parseVerifiedAtvTrack(watchNextJson: String, expectedVideoId: String): OnlineTrack? {
+        if (watchNextJson.isBlank() || expectedVideoId.isBlank()) return null
+        return try {
+            val root = JSONObject(watchNextJson)
+            val panelContents = root.optJSONObject("contents")
+                ?.optJSONObject("singleColumnMusicWatchNextResultsRenderer")
+                ?.optJSONObject("tabbedRenderer")
+                ?.optJSONObject("watchNextTabbedResultsRenderer")
+                ?.optJSONArray("tabs")
+                ?.optJSONObject(0)
+                ?.optJSONObject("tabRenderer")
+                ?.optJSONObject("content")
+                ?.optJSONObject("musicQueueRenderer")
+                ?.optJSONObject("content")
+                ?.optJSONObject("playlistPanelRenderer")
+                ?.optJSONArray("contents")
+                ?: return null
+
+            var firstAtvCounterpart: OnlineTrack? = null
+            for (i in 0 until panelContents.length()) {
+                val entry = panelContents.optJSONObject(i) ?: continue
+                val renderer = resolveAtvPanelVideoRenderer(entry) ?: continue
+                if (extractPanelMusicVideoType(renderer) != MUSIC_VIDEO_TYPE_ATV) continue
+                val parsed = parseWatchNextPanelVideo(renderer) ?: continue
+                if (!parsed.isStudioTrack) continue
+                if (parsed.id == expectedVideoId) return parsed
+                if (i == 0 && firstAtvCounterpart == null) {
+                    firstAtvCounterpart = parsed
+                }
+            }
+            firstAtvCounterpart
+        } catch (e: Exception) {
+            L.w(e, "Failed to verify ATV track for videoId=%s", expectedVideoId)
+            null
+        }
+    }
 }

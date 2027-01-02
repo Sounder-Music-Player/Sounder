@@ -59,6 +59,7 @@ abstract class OnlineModule {
                 OnlineDatabase.MIGRATION_5_6,
                 OnlineDatabase.MIGRATION_6_7,
                 OnlineDatabase.MIGRATION_7_8,
+                OnlineDatabase.MIGRATION_8_9,
             )
                 .fallbackToDestructiveMigration(true)
                 .build()

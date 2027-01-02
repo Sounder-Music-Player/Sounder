@@ -501,4 +501,52 @@ class HomeFeedViewModelTest {
 
         assertEquals(listOf("awaiting=true", "resolve_start", "shelves_committed", "awaiting=false"), events)
     }
+
+    @Test
+    fun poisonedEmptyCatalogSnapshotIsNeitherHydratedNorWritten() = runTest {
+        val nowMs = 10_000_000L
+        var networkCalled = false
+        var hydratedCalled = false
+        var writtenSnapshot: HomeFeedSnapshot? = null
+        val poisonedCached = HomeFeedSnapshot(
+            savedAtMs = nowMs - 1_000L,
+            locale = "en-US",
+            becauseYouListenArtist = "Napalm Death",
+            becauseYouListenTracks = listOf(track("p1", "You Suffer", "Napalm Death")),
+            multiSeedDiscoveryTracks = emptyList(),
+            favoriteArtistTracks = emptyList(),
+            heroTimeRadioTracks = emptyList(),
+            artistRecommendedAlbums = emptyList(),
+            recommendedPopularArtists = emptyList(),
+            feedData = HomeFeedData(),
+        )
+
+        val coordinator = HomeStartupGateCoordinator(
+            timeoutMs = 4500L,
+            nowProvider = { nowMs },
+            localeProvider = { "en-US" },
+        )
+
+        // Part 1: empty-catalog snapshot must be skipped so live network fetch runs
+        coordinator.executeStartupLoad(
+            hasExistingData = false,
+            force = false,
+            insightsEnabled = true,
+            hasLocalSignals = true,
+            readFreshSnapshot = { poisonedCached },
+            fetchCatalogFeed = {
+                networkCalled = true
+                HomeFeedData()
+            },
+            fetchPersonalization = { samplePersonal("Napalm Death") },
+            writeSnapshot = { writtenSnapshot = it },
+            onAwaitingPersonalizationChanged = {},
+            onHydratedFromSnapshot = { hydratedCalled = true },
+            onResolvedAtomic = { _, _ -> },
+        )
+
+        assertFalse(hydratedCalled)
+        assertTrue(networkCalled)
+        assertNull(writtenSnapshot)
+    }
 }

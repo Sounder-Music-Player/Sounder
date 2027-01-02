@@ -962,7 +962,15 @@ class HomeFeedFragment : ViewBindingFragment<FragmentHomeFeedBinding>(), Scrolla
         }
 
         trendingTracksAdapter?.submitList(tracksToShow) {
-            revealContent()
+            val feed = feedModel.feedData.value
+            val hasCatalog = tracksToShow.isNotEmpty() ||
+                feed.trendingTracks.isNotEmpty() ||
+                feed.trendingAlbums.isNotEmpty() ||
+                feed.popularArtists.isNotEmpty() ||
+                feed.quickPicks.isNotEmpty()
+            if (!feedModel.isOffline.value && hasCatalog) {
+                revealContent()
+            }
         }
     }
 

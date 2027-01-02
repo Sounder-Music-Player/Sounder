@@ -204,7 +204,7 @@ internal class HomeStartupGateCoordinator(
 
         if (!force && !hasExistingData) {
             val cached = readFreshSnapshot()
-            if (cached != null) {
+            if (cached != null && cached.hasCatalogContent()) {
                 onHydratedFromSnapshot(cached)
                 onAwaitingPersonalizationChanged(false)
                 if (
@@ -252,7 +252,7 @@ internal class HomeStartupGateCoordinator(
                         recommendedPopularArtists = personal.recommendedPopularArtists,
                         feedData = feed,
                     )
-                    if (snapshot.hasPersonalizedContent()) {
+                    if (snapshot.hasPersonalizedContent() && snapshot.hasCatalogContent()) {
                         writeSnapshot(snapshot)
                     }
                 }
@@ -1369,7 +1369,7 @@ class HomeFeedViewModel @Inject constructor(
                             recommendedPopularArtists = personal.recommendedPopularArtists,
                             feedData = feed,
                         )
-                        if (snapshot.hasPersonalizedContent()) {
+                        if (snapshot.hasPersonalizedContent() && snapshot.hasCatalogContent()) {
                             // Persist silently for the next launch without reshuffling visible shelves.
                             withContext(Dispatchers.IO) { snapshotCache.write(snapshot) }
                         }

@@ -60,6 +60,7 @@ class OfflineBackupListFragment :
 
     override fun onBindingCreated(binding: FragmentOfflineBackupListBinding, savedInstanceState: Bundle?) {
         super.onBindingCreated(binding, savedInstanceState)
+        binding.root.layoutTransition?.setAnimateParentHierarchy(false)
 
         val content = binding.offlineBackupContent
         content.offlineBackupRoot.id = R.id.home_offline_backup_recycler

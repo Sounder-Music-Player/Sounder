@@ -137,4 +137,42 @@ class HomeFeedSnapshotCacheTest {
         cache.write(emptyPersonalized)
         assertFalse(cacheFile.exists())
     }
+
+    @Test
+    fun writeSkipsSnapshotWithEmptyCatalogFeedData() {
+        val cache = HomeFeedSnapshotCache(cacheFile)
+        val poisoned = sampleSnapshot().copy(feedData = HomeFeedData())
+
+        cache.write(poisoned)
+        assertFalse(cacheFile.exists())
+    }
+
+    @Test
+    fun readFreshDeletesPoisonedSnapshotWithEmptyCatalogFeedData() {
+        val poisonedJson = """
+            {
+              "version": 1,
+              "savedAtMs": 1000000,
+              "locale": "en-US",
+              "becauseYouListenArtist": "Napalm Death",
+              "becauseYouListenTracks": [
+                {"id":"_-ywSPWu3K8","title":"You Suffer","artist":"Napalm Death","durationMs":5000}
+              ],
+              "multiSeedDiscoveryTracks": [],
+              "favoriteArtistTracks": [],
+              "heroTimeRadioTracks": [],
+              "artistRecommendedAlbums": [],
+              "recommendedPopularArtists": [],
+              "feedData": {"trendingTracks":[],"trendingAlbums":[],"popularArtists":[],"quickPicks":[]}
+            }
+        """.trimIndent()
+        cacheFile.writeText(poisonedJson)
+        assertTrue(cacheFile.exists())
+
+        val cache = HomeFeedSnapshotCache(cacheFile, ttlMs = HomeFeedSnapshotCache.DEFAULT_TTL_MS)
+        val restored = cache.readFresh(nowMs = 1_005_000L, expectedLocale = "en-US")
+
+        assertNull(restored)
+        assertFalse(cacheFile.exists())
+    }
 }

@@ -36,6 +36,13 @@ data class HomeFeedSnapshot(
             heroTimeRadioTracks.isNotEmpty() ||
             artistRecommendedAlbums.isNotEmpty() ||
             recommendedPopularArtists.isNotEmpty()
+
+    /** Returns true if the snapshot includes at least one catalog section from the Home feed. */
+    fun hasCatalogContent(): Boolean =
+        feedData.trendingTracks.isNotEmpty() ||
+            feedData.trendingAlbums.isNotEmpty() ||
+            feedData.popularArtists.isNotEmpty() ||
+            feedData.quickPicks.isNotEmpty()
 }
 
 /**
@@ -89,7 +96,8 @@ class HomeFeedSnapshotCache(
                 recommendedPopularArtists = parseArtists(root.optJSONArray(KEY_RECOMMENDED_ARTISTS)),
                 feedData = parseFeedData(root.optJSONObject(KEY_FEED_DATA)),
             )
-            if (!snapshot.hasPersonalizedContent()) {
+            if (!snapshot.hasPersonalizedContent() || !snapshot.hasCatalogContent()) {
+                deleteSafely()
                 return null
             }
             snapshot
@@ -102,7 +110,7 @@ class HomeFeedSnapshotCache(
 
     /** Atomically persists [snapshot] to disk using a staging file and rename. */
     fun write(snapshot: HomeFeedSnapshot) {
-        if (!snapshot.hasPersonalizedContent()) return
+        if (!snapshot.hasPersonalizedContent() || !snapshot.hasCatalogContent()) return
         try {
             val parent = cacheFile.parentFile
             if (parent != null && !parent.exists()) {

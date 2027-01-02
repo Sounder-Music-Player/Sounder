@@ -41,12 +41,16 @@ object StorageVolumeHelper {
             if (sm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 for (volume in sm.storageVolumes) {
                     if (volume.isRemovable) {
-                        val dir = volume.directory
-                        if (dir != null && dir.canWrite()) {
-                            val candidate = File(File(dir, "Music"), "Sounder")
-                            if (candidate.exists() || candidate.mkdirs()) {
-                                return candidate
-                            }
+                        val dir = volume.directory ?: continue
+                        val candidate = File(File(dir, "Music"), "Sounder")
+                        if (candidate.exists() && candidate.isDirectory && candidate.canWrite()) {
+                            return candidate
+                        }
+                        val musicDir = File(dir, "Music")
+                        if ((musicDir.exists() && musicDir.canWrite() && candidate.mkdirs()) ||
+                            (dir.canWrite() && candidate.mkdirs())
+                        ) {
+                            return candidate
                         }
                     }
                 }

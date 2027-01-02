@@ -1,5 +1,6 @@
 package org.nov0caina.sounder.util
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -13,8 +14,10 @@ import android.os.TransactionTooLargeException
 import androidx.core.content.FileProvider
 import java.io.File
 import java.nio.ByteBuffer
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.nov0caina.sounder.R
@@ -49,6 +52,13 @@ object AudioShareHelper {
 
     private const val SHARED_CACHE_DIR = "shared_audio"
     private const val MAX_SHARED_CACHE_FILES = 12
+    private const val DOWNLOADS_STORE_PREFS = "sounder_downloads_store"
+    private const val PENDING_TRACK_PREFIX = "pending_track_"
+    private const val QUEUED_NETWORK_ORDER_KEY = "queued_network_order"
+    private const val YOUTUBE_MUSIC_WATCH_PREFIX = "https://music.youtube.com/watch?v="
+
+    private val shareScope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
+    internal val isShareInProgress = AtomicBoolean(false)
 
     fun detectContainer(file: File): AudioContainer {
         if (!file.exists() || file.length() < 4) return AudioContainer.UNKNOWN
@@ -138,14 +148,65 @@ object AudioShareHelper {
             }
         }
 
+    internal fun launchSingleFlight(
+        scope: CoroutineScope = shareScope,
+        block: suspend () -> Unit,
+    ): Boolean {
+        if (!isShareInProgress.compareAndSet(false, true)) {
+            return false
+        }
+        try {
+            scope.launch {
+                try {
+                    block()
+                } finally {
+                    isShareInProgress.set(false)
+                }
+            }
+        } catch (t: Throwable) {
+            isShareInProgress.set(false)
+            throw t
+        }
+        return true
+    }
+
     fun shareSongs(context: Context, songs: Collection<Song>) {
         if (songs.isEmpty()) return
-        L.d("Preparing share for %d songs", songs.size)
-        CoroutineScope(Dispatchers.Main).launch {
-            val prepared = withContext(Dispatchers.IO) {
-                prepareSharePayload(context, songs)
+        val appContext = context.applicationContext ?: context
+        val launched = launchSingleFlight {
+            try {
+                val prepared = withContext(Dispatchers.IO) {
+                    prepareSharePayload(appContext, songs)
+                }
+                launchShareIntent(resolveLaunchContext(context, appContext), songs.size, prepared)
+            } catch (e: Exception) {
+                L.e(e, "Failed preparing share for %d songs", songs.size)
+                appContext.showToast(R.string.err_share_failed)
             }
-            launchShareIntent(context, songs.size, prepared)
+        }
+        if (!launched) {
+            L.d("Share already in progress; ignoring duplicate request")
+            return
+        }
+        L.d("Preparing share for %d songs", songs.size)
+    }
+
+    private fun resolveLaunchContext(original: Context, appContext: Context): Context {
+        if (original is Activity && (original.isFinishing || original.isDestroyed)) {
+            return appContext
+        }
+        return original
+    }
+
+    internal fun resolveOnlineShareUrl(trackId: String?, rawUri: String?): String? {
+        val cleanId = trackId?.trim().orEmpty()
+        if (cleanId.isNotEmpty()) {
+            return "$YOUTUBE_MUSIC_WATCH_PREFIX$cleanId"
+        }
+        val uriStr = rawUri?.trim().orEmpty()
+        return uriStr.takeIf {
+            it.startsWith("http://", ignoreCase = true) ||
+                it.startsWith("https://", ignoreCase = true)
         }
     }
 
@@ -181,7 +242,7 @@ object AudioShareHelper {
         if (uris.isEmpty()) {
             val onlineLinks = songs.mapNotNull { song ->
                 val online = song as? OnlineSong ?: return@mapNotNull null
-                val url = online.uri.toString().takeIf { it.startsWith("http", ignoreCase = true) }
+                val url = resolveOnlineShareUrl(online.onlineTrack.id, online.uri.toString())
                     ?: return@mapNotNull null
                 "${online.onlineTrack.title} - ${online.onlineTrack.artist}\n$url"
             }
@@ -233,7 +294,7 @@ object AudioShareHelper {
 
             val chooser = Intent.createChooser(baseIntent, null).apply {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                if (context !is android.app.Activity) {
+                if (context !is Activity) {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
             }
@@ -256,17 +317,19 @@ object AudioShareHelper {
             }
         }
 
+        if (song is OnlineSong) {
+            val prefs = context.getSharedPreferences(DOWNLOADS_STORE_PREFS, Context.MODE_PRIVATE)
+            return findTrackedDownloadFile(
+                storeEntries = prefs.all,
+                trackId = song.onlineTrack.id,
+                title = song.onlineTrack.title,
+                artist = song.onlineTrack.artist,
+            )
+        }
+
         val resolved = MediaDeletionUtil.resolveSongFile(context, song)
         if (resolved != null && resolved.exists() && resolved.length() > 0L) {
             return resolved
-        }
-
-        if (song is OnlineSong) {
-            val downloaded = findSounderDownloadForTrack(context, song.onlineTrack.title, song.onlineTrack.artist)
-            if (downloaded != null && downloaded.exists() && downloaded.length() > 0L) {
-                return downloaded
-            }
-            return null
         }
 
         // Handle SAF / MediaStore content URIs cleanly via shared cache copy
@@ -294,22 +357,33 @@ object AudioShareHelper {
         }
     }
 
-    private fun findSounderDownloadForTrack(context: Context, title: String, artist: String): File? {
-        val roots = buildList {
-            add(StorageVolumeHelper.getInternalSounderDir())
-            StorageVolumeHelper.getSdCardSounderDir(context)?.let(::add)
+    internal fun findTrackedDownloadFile(
+        storeEntries: Map<String, *>,
+        trackId: String,
+        title: String,
+        artist: String,
+    ): File? {
+        val cleanId = trackId.trim()
+        if (cleanId.isNotEmpty()) {
+            val directPath = (storeEntries[cleanId] as? String)
+                ?: (storeEntries["path_$cleanId"] as? String)
+            if (!directPath.isNullOrBlank()) {
+                val file = File(directPath)
+                if (file.exists() && file.length() > 0L) return file
+            }
         }
-        for (root in roots) {
-            if (!root.exists()) continue
-            root.walkTopDown()
-                .maxDepth(4)
-                .filter { it.isFile && MediaDeletionUtil.AUDIO_EXTENSIONS.contains(it.extension.lowercase()) }
-                .forEach { file ->
-                    val folderArtist = file.parentFile?.parentFile?.name.orEmpty()
-                    if (SongMatcher.matches(file.nameWithoutExtension, folderArtist, title, artist)) {
-                        return file
-                    }
+
+        for ((key, rawValue) in storeEntries) {
+            if (key == QUEUED_NETWORK_ORDER_KEY || key.startsWith(PENDING_TRACK_PREFIX)) continue
+            val path = rawValue as? String ?: continue
+            if (path.isBlank()) continue
+            val candidate = File(path)
+            val folderArtist = candidate.parentFile?.parentFile?.name.orEmpty()
+            if (SongMatcher.matches(candidate.nameWithoutExtension, folderArtist, title, artist)) {
+                if (candidate.exists() && candidate.length() > 0L) {
+                    return candidate
                 }
+            }
         }
         return null
     }
